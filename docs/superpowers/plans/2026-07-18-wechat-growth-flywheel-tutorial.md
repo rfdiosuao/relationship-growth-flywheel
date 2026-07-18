@@ -236,6 +236,7 @@ git commit -m "docs: pin tutorial dependencies and provenance"
 - Create: `wechat-growth-flywheel-tutorial/scripts/Test-Privacy.ps1`
 - Create: `wechat-growth-flywheel-tutorial/screenshots/README.md`
 - Create: `wechat-growth-flywheel-tutorial/dist/README.md`
+- Test: `tests/Test-Task2Validators.ps1`
 
 **Interfaces:**
 - Consumes: Task 1 的版本文件。
@@ -299,19 +300,70 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $manifestPath = Join-Path $root 'package-manifest.json'
-$manifest = Get-Content -Raw -Encoding UTF8 -LiteralPath $manifestPath | ConvertFrom-Json
-$required = $manifest.$Phase
-$missing = @()
+$issues = @()
 
-foreach ($relative in $required) {
-  $path = Join-Path $root $relative
-  if (-not (Test-Path -LiteralPath $path)) {
-    $missing += $relative
+if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
+  [Console]::Error.WriteLine("Manifest file is missing: $manifestPath")
+  exit 1
+}
+
+try {
+  $manifest = Get-Content -Raw -Encoding UTF8 -LiteralPath $manifestPath | ConvertFrom-Json
+}
+catch {
+  [Console]::Error.WriteLine("Manifest JSON is invalid: $manifestPath")
+  exit 1
+}
+
+$phaseProperty = $manifest.PSObject.Properties[$Phase]
+if ($null -eq $phaseProperty) {
+  [Console]::Error.WriteLine("Manifest phase is missing: $Phase")
+  exit 1
+}
+
+$required = @($phaseProperty.Value)
+if ($required.Count -eq 0) {
+  [Console]::Error.WriteLine("Manifest phase is empty: $Phase")
+  exit 1
+}
+
+$rootFullPath = [System.IO.Path]::GetFullPath($root).TrimEnd('\', '/')
+$rootPrefix = $rootFullPath + [System.IO.Path]::DirectorySeparatorChar
+
+foreach ($entry in $required) {
+  if (-not ($entry -is [string]) -or [string]::IsNullOrWhiteSpace($entry)) {
+    $issues += 'Manifest entry must be a non-empty relative file path'
+    continue
+  }
+
+  $relative = [string]$entry
+  $segments = @($relative -split '[\\/]')
+  if ([System.IO.Path]::IsPathRooted($relative) -or $segments -contains '..') {
+    $issues += "Manifest entry must stay inside the package: $relative"
+    continue
+  }
+
+  try {
+    $path = [System.IO.Path]::GetFullPath((Join-Path $rootFullPath $relative))
+  }
+  catch {
+    $issues += "Manifest entry is not a valid path: $relative"
+    continue
+  }
+
+  if (-not $path.StartsWith($rootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+    $issues += "Manifest entry must stay inside the package: $relative"
+  } elseif (-not (Test-Path -LiteralPath $path)) {
+    $issues += "Missing required file: $relative"
+  } elseif (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+    $issues += "Required entry is not a file: $relative"
   }
 }
 
-if ($missing.Count -gt 0) {
-  $missing | ForEach-Object { Write-Error "Missing required file: $_" }
+if ($issues.Count -gt 0) {
+  foreach ($issue in $issues) {
+    [Console]::Error.WriteLine($issue)
+  }
   exit 1
 }
 
@@ -335,38 +387,228 @@ Create `wechat-growth-flywheel-tutorial/scripts/Test-Privacy.ps1`:
 ```powershell
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$publicFiles = Get-ChildItem -LiteralPath $root -Recurse -File |
-  Where-Object {
-    $_.Extension -in '.md', '.json' -and
-    $_.FullName -notmatch '[\\/]scripts[\\/]' -and
-    $_.FullName -notmatch '[\\/]dist[\\/]'
-  }
 
-$patterns = @(
-  'C:\\Users\\Administrator',
-  'D:\\wxdaochu',
-  'D:\\微信增长飞轮\\微信增长飞轮',
-  'D:\\微信\\Weixin',
-  'wxid_[A-Za-z0-9_-]+',
-  '(?i)(api[_-]?key|token|secret|password)\s*[:=]\s*["''][^<\s][^"'']+["'']'
+$forbiddenExtensions = @(
+  '.db',
+  '.db3',
+  '.db-shm',
+  '.db-wal',
+  '.log',
+  '.sqlite',
+  '.sqlite3',
+  '.sqlite-shm',
+  '.sqlite-wal',
+  '.xml'
 )
 
-$hits = @()
-foreach ($file in $publicFiles) {
-  foreach ($pattern in $patterns) {
-    $match = Select-String -LiteralPath $file.FullName -Pattern $pattern -AllMatches
-    if ($match) {
-      $hits += $match
+$textExtensions = @(
+  '.bat',
+  '.cfg',
+  '.cmd',
+  '.conf',
+  '.config',
+  '.env',
+  '.ini',
+  '.json',
+  '.jsonc',
+  '.md',
+  '.markdown',
+  '.properties',
+  '.ps1',
+  '.psd1',
+  '.psm1',
+  '.sha256',
+  '.toml',
+  '.txt',
+  '.yaml',
+  '.yml'
+)
+
+$contentRules = @(
+  [pscustomobject]@{
+    Name = 'wxid'
+    Pattern = '(?i)\bwxid_[A-Za-z0-9_-]+\b'
+  },
+  [pscustomobject]@{
+    Name = 'absolute-path'
+    Pattern = '(?i)(?<![A-Za-z0-9_])[A-Z]:[\\/]'
+  },
+  [pscustomobject]@{
+    Name = 'absolute-path'
+    Pattern = '(?<![\\/])\\\\[^\\/\s<>"'']+[\\/][^\\/\s<>"'']+'
+  },
+  [pscustomobject]@{
+    Name = 'quoted-credential'
+    Pattern = '(?i)(?<![$A-Za-z0-9_])["'']?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|token|client[_-]?secret|secret|password|passwd|private[_-]?key)["'']?\s*[:=]\s*["''](?!\s*(?:<|\$\{|\$env:|REPLACE_|YOUR_|EXAMPLE_|CHANGEME|PLACEHOLDER|null\b|none\b))[^"'']+["'']'
+  },
+  [pscustomobject]@{
+    Name = 'unquoted-credential'
+    Pattern = '(?i)^\s*(?:export\s+|set\s+|setx\s+|\$env:)?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|token|client[_-]?secret|secret|password|passwd|private[_-]?key)\s*=\s*(?!["''])(?!\s*(?:<|\$\{|\$env:|REPLACE_|YOUR_|EXAMPLE_|CHANGEME|PLACEHOLDER|null\b|none\b))\S+'
+  }
+)
+
+$script:issues = @()
+$script:scannedTextFiles = 0
+$script:scannedArchives = 0
+$script:zipAssemblyLoaded = $false
+
+function Add-PrivacyIssue {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string]$Message
+  )
+
+  $script:issues += $Message
+}
+
+function Get-RelativeDisplayPath {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string]$ScanRoot,
+
+    [Parameter(Mandatory = $true)]
+    [string]$FullName,
+
+    [string]$DisplayRoot = ''
+  )
+
+  $normalizedRoot = [System.IO.Path]::GetFullPath($ScanRoot).TrimEnd('\', '/')
+  $offset = $normalizedRoot.Length
+  if ($FullName.Length -gt $offset -and
+      ($FullName[$offset] -eq [System.IO.Path]::DirectorySeparatorChar -or
+       $FullName[$offset] -eq [System.IO.Path]::AltDirectorySeparatorChar)) {
+    $offset++
+  }
+
+  $relative = $FullName.Substring($offset)
+  if ([string]::IsNullOrEmpty($DisplayRoot)) {
+    return $FullName
+  }
+
+  return ('{0}::{1}' -f $DisplayRoot, $relative)
+}
+
+function Test-TextContent {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string]$Path,
+
+    [Parameter(Mandatory = $true)]
+    [string]$DisplayPath
+  )
+
+  $script:scannedTextFiles++
+  try {
+    $lines = @(Get-Content -LiteralPath $Path -Encoding UTF8 -ErrorAction Stop)
+  }
+  catch {
+    Add-PrivacyIssue ("Unreadable public text file: {0}" -f $DisplayPath)
+    return
+  }
+
+  for ($lineIndex = 0; $lineIndex -lt $lines.Count; $lineIndex++) {
+    $line = [string]$lines[$lineIndex]
+    foreach ($rule in $contentRules) {
+      if ([regex]::IsMatch($line, $rule.Pattern)) {
+        Add-PrivacyIssue ('Sensitive content [{0}]: {1}:{2}' -f $rule.Name, $DisplayPath, ($lineIndex + 1))
+      }
     }
   }
 }
 
-if ($hits.Count -gt 0) {
-  $hits | ForEach-Object { Write-Error "$($_.Path):$($_.LineNumber): $($_.Line.Trim())" }
+function Test-ZipArchive {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string]$Path,
+
+    [Parameter(Mandatory = $true)]
+    [string]$DisplayPath,
+
+    [Parameter(Mandatory = $true)]
+    [int]$Depth
+  )
+
+  $script:scannedArchives++
+  if ($Depth -ge 4) {
+    Add-PrivacyIssue ("ZIP nesting limit exceeded: $DisplayPath")
+    return
+  }
+
+  if (-not $script:zipAssemblyLoaded) {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction Stop
+    $script:zipAssemblyLoaded = $true
+  }
+
+  $extractRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('tutorial-privacy-' + [guid]::NewGuid().ToString('N'))
+  New-Item -ItemType Directory -Path $extractRoot -Force | Out-Null
+  try {
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($Path, $extractRoot)
+    Test-PublicTree -ScanRoot $extractRoot -DisplayRoot $DisplayPath -Depth ($Depth + 1)
+  }
+  catch {
+    Add-PrivacyIssue ("Unreadable ZIP archive: $DisplayPath")
+  }
+  finally {
+    if (Test-Path -LiteralPath $extractRoot) {
+      Remove-Item -LiteralPath $extractRoot -Recurse -Force -ErrorAction SilentlyContinue
+    }
+  }
+}
+
+function Test-PublicTree {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string]$ScanRoot,
+
+    [string]$DisplayRoot = '',
+
+    [int]$Depth = 0
+  )
+
+  $directories = @(Get-ChildItem -LiteralPath $ScanRoot -Recurse -Directory -Force -ErrorAction Stop)
+  foreach ($directory in $directories) {
+    if ($directory.Name -eq '.git') {
+      $displayPath = Get-RelativeDisplayPath -ScanRoot $ScanRoot -FullName $directory.FullName -DisplayRoot $DisplayRoot
+      Add-PrivacyIssue ("Forbidden repository metadata: $displayPath")
+    }
+  }
+
+  $files = @(Get-ChildItem -LiteralPath $ScanRoot -Recurse -File -Force -ErrorAction Stop)
+  foreach ($file in $files) {
+    $displayPath = Get-RelativeDisplayPath -ScanRoot $ScanRoot -FullName $file.FullName -DisplayRoot $DisplayRoot
+    $extension = $file.Extension.ToLowerInvariant()
+    $name = $file.Name.ToLowerInvariant()
+
+    if ($forbiddenExtensions -contains $extension) {
+      Add-PrivacyIssue ("Forbidden raw-data file: $displayPath")
+    }
+
+    if ($extension -eq '.zip') {
+      Test-ZipArchive -Path $file.FullName -DisplayPath $displayPath -Depth $Depth
+      continue
+    }
+
+    $scanAsText = $textExtensions -contains $extension
+    if ($name -eq '.env' -or $name.StartsWith('.env.')) {
+      $scanAsText = $true
+    }
+
+    if ($scanAsText) {
+      Test-TextContent -Path $file.FullName -DisplayPath $displayPath
+    }
+  }
+}
+
+Test-PublicTree -ScanRoot $root
+
+if ($script:issues.Count -gt 0) {
+  foreach ($issue in $script:issues) {
+    [Console]::Error.WriteLine($issue)
+  }
   exit 1
 }
 
-Write-Output "PRIVACY_OK files=$($publicFiles.Count)"
+Write-Output "PRIVACY_OK files=$script:scannedTextFiles archives=$script:scannedArchives"
 ```
 
 - [ ] **Step 5: 创建包入口说明**
@@ -417,19 +659,21 @@ Run:
 ```powershell
 powershell -ExecutionPolicy Bypass -File wechat-growth-flywheel-tutorial/scripts/Test-Package.ps1 -Phase skeleton
 powershell -ExecutionPolicy Bypass -File wechat-growth-flywheel-tutorial/scripts/Test-Privacy.ps1
+powershell -ExecutionPolicy Bypass -File tests/Test-Task2Validators.ps1
 ```
 
 Expected:
 
 ```text
 PACKAGE_OK phase=skeleton files=9
-PRIVACY_OK files=<positive number>
+PRIVACY_OK files=<positive number> archives=<zero or positive number>
+TASK2_VALIDATOR_TESTS_OK passed=19
 ```
 
 - [ ] **Step 7: 提交骨架和测试**
 
 ```powershell
-git add -- wechat-growth-flywheel-tutorial/package-manifest.json wechat-growth-flywheel-tutorial/README.md wechat-growth-flywheel-tutorial/scripts/Test-Package.ps1 wechat-growth-flywheel-tutorial/scripts/Test-Privacy.ps1 wechat-growth-flywheel-tutorial/screenshots/README.md wechat-growth-flywheel-tutorial/dist/README.md
+git add -- wechat-growth-flywheel-tutorial/package-manifest.json wechat-growth-flywheel-tutorial/README.md wechat-growth-flywheel-tutorial/scripts/Test-Package.ps1 wechat-growth-flywheel-tutorial/scripts/Test-Privacy.ps1 wechat-growth-flywheel-tutorial/screenshots/README.md wechat-growth-flywheel-tutorial/dist/README.md tests/Test-Task2Validators.ps1
 git commit -m "test: add tutorial package validation harness"
 ```
 
