@@ -1,0 +1,38 @@
+{
+  "skeleton": [
+    "README.md",
+    "NOTICE.md",
+    "tested-environment.json",
+    "source-provenance.md",
+    "package-manifest.json",
+    "scripts/Test-Package.ps1",
+    "scripts/Test-Privacy.ps1",
+    "screenshots/README.md",
+    "dist/README.md"
+  ],
+  "final": [
+    "README.md",
+    "NOTICE.md",
+    "tested-environment.json",
+    "source-provenance.md",
+    "package-manifest.json",
+    "vault-manifest.json",
+    "微信增长飞轮保姆级教程.md",
+    "Codex一键建库总提示词.md",
+    "安装与验收清单.md",
+    "常见故障与降级方案.md",
+    "dry-run-log.md",
+    "scripts/Test-Package.ps1",
+    "scripts/Test-Privacy.ps1",
+    "scripts/Test-Vault.ps1",
+    "scripts/Test-Prompt.ps1",
+    "starter-vault/微信增长飞轮/README.md",
+    "example-vault/微信增长飞轮示例/README.md",
+    "screenshots/00-最终总控.png",
+    "screenshots/01-精选人物总览.png",
+    "screenshots/02-人物卡.png",
+    "screenshots/03-供给与需求.png",
+    "screenshots/04-机会看板.png",
+    "screenshots/05-本周行动.png"
+  ]
+}
