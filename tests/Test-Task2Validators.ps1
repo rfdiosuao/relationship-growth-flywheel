@@ -39,6 +39,45 @@ function New-ValidatorSandbox {
   return (Join-Path $sandbox 'wechat-growth-flywheel-tutorial')
 }
 
+function Get-SandboxVaultRoot {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string]$Package,
+
+    [Parameter(Mandatory = $true)]
+    [ValidateSet('starter', 'example')]
+    [string]$Mode
+  )
+
+  $container = Join-Path $Package ("{0}-vault" -f $Mode)
+  $vaults = @(Get-ChildItem -LiteralPath $container -Directory -Force)
+  if ($vaults.Count -ne 1) {
+    throw "Expected one $Mode Vault root, found $($vaults.Count)"
+  }
+
+  return $vaults[0].FullName
+}
+
+function Set-SandboxVaultManifestMode {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string]$Package,
+
+    [Parameter(Mandatory = $true)]
+    [ValidateSet('starter', 'example')]
+    [string]$Mode,
+
+    [Parameter(Mandatory = $true)]
+    [AllowEmptyCollection()]
+    [object]$Value
+  )
+
+  $path = Join-Path $Package 'vault-manifest.json'
+  $manifest = Get-Content -Raw -Encoding UTF8 -LiteralPath $path | ConvertFrom-Json
+  $manifest.PSObject.Properties[$Mode].Value = $Value
+  Write-Utf8File $path ($manifest | ConvertTo-Json -Depth 4)
+}
+
 function Invoke-Validator {
   param(
     [Parameter(Mandatory = $true)]
@@ -260,6 +299,144 @@ try {
   $result = Invoke-Validator (Join-Path $package 'scripts\Test-Privacy.ps1')
   Assert-Rejected 'privacy rejects wxid identifier' $result @('wxid.md', 'wxid')
 
+  $privacyFixtures = @(
+    [pscustomobject]@{
+      Sandbox = 'privacy-pem'
+      Name = 'privacy rejects PEM private key'
+      RelativePath = 'private.pem'
+      Content = 'fixture'
+      Expected = @('private.pem')
+    },
+    [pscustomobject]@{
+      Sandbox = 'privacy-key'
+      Name = 'privacy rejects KEY private key'
+      RelativePath = 'private.key'
+      Content = 'fixture'
+      Expected = @('private.key')
+    },
+    [pscustomobject]@{
+      Sandbox = 'privacy-p12'
+      Name = 'privacy rejects P12 identity bundle'
+      RelativePath = 'identity.p12'
+      Content = 'fixture'
+      Expected = @('identity.p12')
+    },
+    [pscustomobject]@{
+      Sandbox = 'privacy-pfx'
+      Name = 'privacy rejects PFX identity bundle'
+      RelativePath = 'identity.pfx'
+      Content = 'fixture'
+      Expected = @('identity.pfx')
+    },
+    [pscustomobject]@{
+      Sandbox = 'privacy-mobile'
+      Name = 'privacy rejects Chinese mobile number'
+      RelativePath = 'mobile.md'
+      Content = '13800138000'
+      Expected = @('mobile.md', 'cn-mobile')
+    },
+    [pscustomobject]@{
+      Sandbox = 'privacy-email'
+      Name = 'privacy rejects email address'
+      RelativePath = 'email.md'
+      Content = 'reader@example.invalid'
+      Expected = @('email.md', 'email-address')
+    },
+    [pscustomobject]@{
+      Sandbox = 'privacy-contact-id'
+      Name = 'privacy rejects assigned contact identity'
+      RelativePath = 'contact.md'
+      Content = 'contact_id: "contact-fixture"'
+      Expected = @('contact.md', 'identity-field')
+    },
+    [pscustomobject]@{
+      Sandbox = 'privacy-session-id'
+      Name = 'privacy rejects assigned session identity'
+      RelativePath = 'session.md'
+      Content = 'session_id: "session-fixture"'
+      Expected = @('session.md', 'identity-field')
+    },
+    [pscustomobject]@{
+      Sandbox = 'privacy-raw-quote'
+      Name = 'privacy rejects assigned raw quote'
+      RelativePath = 'quote.md'
+      Content = 'raw_quote: "fixture quote"'
+      Expected = @('quote.md', 'raw-quote')
+    },
+    [pscustomobject]@{
+      Sandbox = 'privacy-vendored-skill'
+      Name = 'privacy rejects vendored skill path'
+      RelativePath = '.agents\skills\product-marketing\SKILL.md'
+      Content = 'fixture'
+      Expected = @('.agents', 'skills', 'SKILL.md')
+    }
+  )
+
+  foreach ($fixture in $privacyFixtures) {
+    $package = New-ValidatorSandbox $fixture.Sandbox
+    Write-Utf8File (Join-Path $package $fixture.RelativePath) $fixture.Content
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-Privacy.ps1')
+    Assert-Rejected $fixture.Name $result $fixture.Expected
+  }
+
+  $weixinIdField = ([char]0x5fae) + ([char]0x4fe1) + ([char]0x53f7)
+  $groupNameField = ([char]0x7fa4) + ([char]0x540d)
+  $identityFixtures = @(
+    [pscustomobject]@{
+      Sandbox = 'privacy-wechat-id'
+      Name = 'privacy rejects assigned WeChat identity'
+      Content = 'wechat_id: "wechat-fixture"'
+    },
+    [pscustomobject]@{
+      Sandbox = 'privacy-weixin-id'
+      Name = 'privacy rejects assigned Chinese Weixin identity'
+      Content = ('{0}: "weixin-fixture"' -f $weixinIdField)
+    },
+    [pscustomobject]@{
+      Sandbox = 'privacy-group-name'
+      Name = 'privacy rejects assigned group name'
+      Content = 'group_name: "group-fixture"'
+    },
+    [pscustomobject]@{
+      Sandbox = 'privacy-chinese-group-name'
+      Name = 'privacy rejects assigned Chinese group name'
+      Content = ('{0}: "group-fixture"' -f $groupNameField)
+    },
+    [pscustomobject]@{
+      Sandbox = 'privacy-conversation-id'
+      Name = 'privacy rejects assigned conversation identity'
+      Content = 'conversation_id: "conversation-fixture"'
+    }
+  )
+
+  foreach ($fixture in $identityFixtures) {
+    $package = New-ValidatorSandbox $fixture.Sandbox
+    Write-Utf8File (Join-Path $package 'identity.md') $fixture.Content
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-Privacy.ps1')
+    Assert-Rejected $fixture.Name $result @('identity.md', 'identity-field')
+  }
+
+  $package = New-ValidatorSandbox 'privacy-verbatim-quote'
+  Write-Utf8File (Join-Path $package 'quote.md') 'verbatim_quote: "fixture quote"'
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-Privacy.ps1')
+  Assert-Rejected 'privacy rejects assigned verbatim quote' $result @('quote.md', 'raw-quote')
+
+  $package = New-ValidatorSandbox 'privacy-allowed-placeholders'
+  $allowedLines = @(
+    'contact_id: ""',
+    'session_id: null',
+    'conversation_id: unknown',
+    'wechat_id: <WECHAT_ID>',
+    ('{0}: ${{WECHAT_ID}}' -f $weixinIdField),
+    'group_name: $env:GROUP_NAME',
+    ('{0}: YOUR_GROUP_NAME' -f $groupNameField),
+    'raw_quote: PLACEHOLDER',
+    'verbatim_quote: REPLACE_QUOTE'
+  )
+  Write-Utf8File (Join-Path $package '.agents\product-marketing.md') ($allowedLines -join [Environment]::NewLine)
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-Privacy.ps1')
+  Assert-Accepted 'privacy allows placeholders and synthetic agent note' $result 'PRIVACY_OK'
+
   $package = New-ValidatorSandbox 'privacy-zip-content'
   $staging = Join-Path $tempRoot 'zip-staging'
   New-Item -ItemType Directory -Path $staging -Force | Out-Null
@@ -269,6 +446,108 @@ try {
   Compress-Archive -Path (Join-Path $staging '*') -DestinationPath $archive -CompressionLevel Optimal
   $result = Invoke-Validator (Join-Path $package 'scripts\Test-Privacy.ps1')
   Assert-Rejected 'privacy inspects ZIP names and text content' $result @('fixture.zip', 'inside.md', 'inside.sqlite')
+
+  $package = New-ValidatorSandbox 'privacy-zip-vendored-skill'
+  $skillStaging = Join-Path $tempRoot 'skill-zip-staging'
+  Write-Utf8File (Join-Path $skillStaging '.agents\skills\product-marketing\SKILL.md') 'fixture'
+  $skillArchive = Join-Path $package 'dist\vendored-skill.zip'
+  Compress-Archive -Path (Join-Path $skillStaging '*') -DestinationPath $skillArchive -CompressionLevel Optimal
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-Privacy.ps1')
+  Assert-Rejected 'privacy rejects vendored skill path inside ZIP' $result @('vendored-skill.zip', '.agents', 'skills')
+
+  $enhancementDirectory = '10_' + ([char]0x589e) + ([char]0x957f) + ([char]0x589e) + ([char]0x5f3a)
+  $vaultFixtures = @(
+    [pscustomobject]@{
+      Sandbox = 'extra-markdown'
+      RelativePath = 'unexpected.md'
+    },
+    [pscustomobject]@{
+      Sandbox = 'obsidian-workspace'
+      RelativePath = '.obsidian/workspace.json'
+    },
+    [pscustomobject]@{
+      Sandbox = 'enhancement-readme'
+      RelativePath = "$enhancementDirectory/README.md"
+    }
+  )
+
+  foreach ($mode in @('starter', 'example')) {
+    foreach ($fixture in $vaultFixtures) {
+      $package = New-ValidatorSandbox ("vault-{0}-{1}" -f $mode, $fixture.Sandbox)
+      $vaultRoot = Get-SandboxVaultRoot -Package $package -Mode $mode
+      $fixturePath = $fixture.RelativePath -replace '/', '\'
+      Write-Utf8File (Join-Path $vaultRoot $fixturePath) 'fixture'
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-Vault.ps1') @('-Mode', $mode)
+      Assert-Rejected ("vault {0} rejects {1}" -f $mode, $fixture.RelativePath) $result @($fixture.RelativePath)
+    }
+  }
+
+  $package = New-ValidatorSandbox 'vault-empty-manifest'
+  Set-SandboxVaultManifestMode -Package $package -Mode starter -Value ([object[]]@())
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-Vault.ps1') @('-Mode', 'starter')
+  Assert-Rejected 'vault rejects empty manifest array' $result @('Manifest array is empty: starter')
+
+  $package = New-ValidatorSandbox 'vault-scalar-manifest'
+  Set-SandboxVaultManifestMode -Package $package -Mode starter -Value 'README.md'
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-Vault.ps1') @('-Mode', 'starter')
+  Assert-Rejected 'vault rejects scalar manifest value' $result @('Manifest mode is not an array: starter')
+
+  $package = New-ValidatorSandbox 'vault-rooted-manifest'
+  Set-SandboxVaultManifestMode -Package $package -Mode starter -Value ([object[]]@('C:\outside.md'))
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-Vault.ps1') @('-Mode', 'starter')
+  Assert-Rejected 'vault rejects rooted manifest path' $result @('Rooted manifest path', 'C:\outside.md')
+
+  $package = New-ValidatorSandbox 'vault-parent-traversal'
+  Write-Utf8File (Join-Path $package 'starter-vault\outside.md') 'fixture'
+  Set-SandboxVaultManifestMode -Package $package -Mode starter -Value ([object[]]@('../outside.md'))
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-Vault.ps1') @('-Mode', 'starter')
+  Assert-Rejected 'vault rejects parent traversal outside Vault' $result @('Parent traversal manifest path', '../outside.md')
+
+  $package = New-ValidatorSandbox 'vault-duplicate-manifest'
+  Set-SandboxVaultManifestMode -Package $package -Mode starter -Value ([object[]]@('README.md', 'README.md'))
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-Vault.ps1') @('-Mode', 'starter')
+  Assert-Rejected 'vault rejects duplicate manifest path' $result @('Duplicate manifest path', 'README.md')
+
+  $package = New-ValidatorSandbox 'vault-directory-manifest'
+  Set-SandboxVaultManifestMode -Package $package -Mode starter -Value ([object[]]@('.'))
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-Vault.ps1') @('-Mode', 'starter')
+  Assert-Rejected 'vault rejects directory manifest path' $result @('Manifest entry is a directory', '.')
+
+  $forbiddenVaultFixtures = @(
+    [pscustomobject]@{
+      Sandbox = 'manifest-obsidian'
+      RelativePath = '.obsidian/workspace.json'
+      ExpectedRule = 'Forbidden Vault directory'
+    },
+    [pscustomobject]@{
+      Sandbox = 'manifest-enhancement'
+      RelativePath = "$enhancementDirectory/README.md"
+      ExpectedRule = 'Forbidden Vault directory'
+    },
+    [pscustomobject]@{
+      Sandbox = 'manifest-raw-data'
+      RelativePath = 'raw.sqlite'
+      ExpectedRule = 'Forbidden Vault file type'
+    },
+    [pscustomobject]@{
+      Sandbox = 'manifest-log'
+      RelativePath = 'events.log'
+      ExpectedRule = 'Forbidden Vault file type'
+    }
+  )
+
+  foreach ($fixture in $forbiddenVaultFixtures) {
+    $package = New-ValidatorSandbox ("vault-{0}" -f $fixture.Sandbox)
+    $vaultRoot = Get-SandboxVaultRoot -Package $package -Mode starter
+    $fixturePath = $fixture.RelativePath -replace '/', '\'
+    Write-Utf8File (Join-Path $vaultRoot $fixturePath) 'fixture'
+    $manifestPath = Join-Path $package 'vault-manifest.json'
+    $manifest = Get-Content -Raw -Encoding UTF8 -LiteralPath $manifestPath | ConvertFrom-Json
+    $manifest.starter = @($manifest.starter) + @($fixture.RelativePath)
+    Write-Utf8File $manifestPath ($manifest | ConvertTo-Json -Depth 4)
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-Vault.ps1') @('-Mode', 'starter')
+    Assert-Rejected ("vault rejects manifested forbidden path {0}" -f $fixture.RelativePath) $result @($fixture.ExpectedRule, $fixture.RelativePath)
+  }
 
   $package = New-ValidatorSandbox 'clean-baseline'
   $result = Invoke-Validator (Join-Path $package 'scripts\Test-Package.ps1') @('-Phase', 'skeleton')

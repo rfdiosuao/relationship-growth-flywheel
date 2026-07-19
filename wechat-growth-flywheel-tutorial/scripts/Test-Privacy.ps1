@@ -6,7 +6,11 @@ $forbiddenExtensions = @(
   '.db3',
   '.db-shm',
   '.db-wal',
+  '.key',
   '.log',
+  '.p12',
+  '.pem',
+  '.pfx',
   '.sqlite',
   '.sqlite3',
   '.sqlite-shm',
@@ -43,6 +47,24 @@ $contentRules = @(
     Pattern = '(?i)\bwxid_[A-Za-z0-9_-]+\b'
   },
   [pscustomobject]@{
+    Name = 'cn-mobile'
+    Pattern = '(?<!\d)(?:\+?86[-\s]?)?1[3-9]\d{9}(?!\d)'
+  },
+  [pscustomobject]@{
+    Name = 'email-address'
+    Pattern = '(?i)(?<![A-Z0-9._%+-])[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,63}(?![A-Z0-9._%+-])'
+  },
+  [pscustomobject]@{
+    Name = 'identity-field'
+    Pattern = '(?i)^\s*(?:[-*+]\s+)?["'']?(?:wechat_id|\u5fae\u4fe1\u53f7|group_name|\u7fa4\u540d|contact_id|session_id|conversation_id)["'']?\s*[:=]\s*(?<value>.*?)\s*$'
+    AssignedValue = $true
+  },
+  [pscustomobject]@{
+    Name = 'raw-quote'
+    Pattern = '(?i)^\s*(?:[-*+]\s+)?["'']?(?:(?:raw|verbatim)[_-]?(?:quote|text))["'']?\s*[:=]\s*(?<value>.*?)\s*$'
+    AssignedValue = $true
+  },
+  [pscustomobject]@{
     Name = 'absolute-path'
     Pattern = '(?i)(?<![A-Za-z0-9_])[A-Z]:[\\/]'
   },
@@ -72,6 +94,46 @@ function Add-PrivacyIssue {
   )
 
   $script:issues += $Message
+}
+
+function Test-IsSafeAssignedValue {
+  param(
+    [AllowEmptyString()]
+    [string]$Value
+  )
+
+  $candidate = $Value.Trim()
+  if ($candidate.EndsWith(',')) {
+    $candidate = $candidate.Substring(0, $candidate.Length - 1).Trim()
+  }
+
+  if ($candidate.Length -eq 0) {
+    return $true
+  }
+
+  if ($candidate.Length -ge 2) {
+    $first = $candidate[0]
+    $last = $candidate[$candidate.Length - 1]
+    if (($first -eq '"' -and $last -eq '"') -or ($first -eq "'" -and $last -eq "'")) {
+      $candidate = $candidate.Substring(1, $candidate.Length - 2).Trim()
+      if ($candidate.Length -eq 0) {
+        return $true
+      }
+    }
+  }
+
+  $placeholderPattern = '(?i)^(?:null|unknown|<[^<>]+>|\$\{[^{}]+\}|\$env:[A-Z_][A-Z0-9_]*|(?:REPLACE_|YOUR_|EXAMPLE_)[A-Z0-9_-]+|CHANGEME(?:_[A-Z0-9_-]+)?|PLACEHOLDER(?:_[A-Z0-9_-]+)?)$'
+  return [regex]::IsMatch($candidate, $placeholderPattern)
+}
+
+function Test-IsVendoredSkillPath {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string]$Path
+  )
+
+  $normalized = $Path -replace '\\', '/'
+  return [regex]::IsMatch($normalized, '(?i)(?:^|/)\.agents/skills(?:/|$)')
 }
 
 function Get-RelativeDisplayPath {
@@ -122,9 +184,19 @@ function Test-TextContent {
   for ($lineIndex = 0; $lineIndex -lt $lines.Count; $lineIndex++) {
     $line = [string]$lines[$lineIndex]
     foreach ($rule in $contentRules) {
-      if ([regex]::IsMatch($line, $rule.Pattern)) {
-        Add-PrivacyIssue ('Sensitive content [{0}]: {1}:{2}' -f $rule.Name, $DisplayPath, ($lineIndex + 1))
+      $match = [regex]::Match($line, $rule.Pattern)
+      if (-not $match.Success) {
+        continue
       }
+
+      $assignedValueProperty = $rule.PSObject.Properties['AssignedValue']
+      if ($null -ne $assignedValueProperty -and
+          $assignedValueProperty.Value -and
+          (Test-IsSafeAssignedValue -Value $match.Groups['value'].Value)) {
+        continue
+      }
+
+      Add-PrivacyIssue ('Sensitive content [{0}]: {1}:{2}' -f $rule.Name, $DisplayPath, ($lineIndex + 1))
     }
   }
 }
@@ -180,9 +252,13 @@ function Test-PublicTree {
 
   $directories = @(Get-ChildItem -LiteralPath $ScanRoot -Recurse -Directory -Force -ErrorAction Stop)
   foreach ($directory in $directories) {
+    $displayPath = Get-RelativeDisplayPath -ScanRoot $ScanRoot -FullName $directory.FullName -DisplayRoot $DisplayRoot
     if ($directory.Name -eq '.git') {
-      $displayPath = Get-RelativeDisplayPath -ScanRoot $ScanRoot -FullName $directory.FullName -DisplayRoot $DisplayRoot
       Add-PrivacyIssue ("Forbidden repository metadata: $displayPath")
+    }
+
+    if (Test-IsVendoredSkillPath -Path $directory.FullName) {
+      Add-PrivacyIssue ("Forbidden vendored skill directory: $displayPath")
     }
   }
 
@@ -191,6 +267,10 @@ function Test-PublicTree {
     $displayPath = Get-RelativeDisplayPath -ScanRoot $ScanRoot -FullName $file.FullName -DisplayRoot $DisplayRoot
     $extension = $file.Extension.ToLowerInvariant()
     $name = $file.Name.ToLowerInvariant()
+
+    if (Test-IsVendoredSkillPath -Path $file.FullName) {
+      Add-PrivacyIssue ("Forbidden vendored skill path: $displayPath")
+    }
 
     if ($forbiddenExtensions -contains $extension) {
       Add-PrivacyIssue ("Forbidden raw-data file: $displayPath")
