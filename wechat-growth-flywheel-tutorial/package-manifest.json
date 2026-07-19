@@ -12,6 +12,7 @@
   ],
   "final": [
     "README.md",
+    "LICENSE",
     "NOTICE.md",
     "tested-environment.json",
     "source-provenance.md",

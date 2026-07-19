@@ -22,3 +22,21 @@
 
 - 实测 Windows 客户端：Weixin 4.1.11.54
 - 本教程不保证其他客户端版本与 CipherTalk v2026.7.16 完全兼容。
+
+## Marketing Skills
+
+- 上游仓库：https://github.com/coreyhaines31/marketingskills
+- 固定版本：v2.8.12
+- 固定 commit：`67264763cb107d61749f418d081c56e5bcbc0209`
+- 许可：MIT
+- 只选择 `product-marketing`、`customer-research`、`content-strategy`、`marketing-loops` 和 `copywriting` 五个 Skill，不安装完整上游仓库。
+- 本仓库只记录来源与安装说明，不再分发上游源文件或第三方 `SKILL.md` 文件。
+
+## Agent Skills CLI
+
+- 上游仓库：https://github.com/vercel-labs/skills
+- 固定版本：1.5.19
+- 许可：MIT
+- 使用项目级本地安装，目标 agent 为 `codex`，并使用 `--copy` 和 `--yes`。
+- 安装时设置 `DISABLE_TELEMETRY=1`，选择退出匿名遥测。
+- 本仓库只记录来源与安装说明，不再分发上游源文件。
