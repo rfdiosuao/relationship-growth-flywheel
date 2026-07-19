@@ -2,7 +2,32 @@
 
 > 可选模块：核心关系库完成最终验收后再使用；跳过本模块不影响核心教程。
 
-本目录只提供安装契约、来源说明和本地验收规则，不包含上游 Skill 源文件。Marketing Skills 来源固定为 [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills) v2.8.12、commit `67264763cb107d61749f418d081c56e5bcbc0209`、MIT 许可；Agent Skills CLI 来源固定为 [vercel-labs/skills](https://github.com/vercel-labs/skills) 1.5.19、MIT 许可。
+本目录只提供安装契约、来源说明和本地验收规则，不包含上游 Skill 源文件。
+
+## 固定来源契约
+
+### Marketing Skills
+
+```yaml
+repository: https://github.com/coreyhaines31/marketingskills
+version: v2.8.12
+commit: 67264763cb107d61749f418d081c56e5bcbc0209
+license: MIT
+```
+
+### Agent Skills CLI
+
+```yaml
+repository: https://github.com/vercel-labs/skills
+version: 1.5.19
+license: MIT
+agent: codex
+scope: project
+mode: copy
+confirmation: yes
+telemetry_disabled: true
+telemetry_variable: DISABLE_TELEMETRY=1
+```
 
 ## 五个固定 Skill
 

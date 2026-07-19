@@ -149,7 +149,8 @@ function Read-Utf8Document {
   }
 
   try {
-    return [System.IO.File]::ReadAllText($Path, [System.Text.Encoding]::UTF8)
+    $content = [System.IO.File]::ReadAllText($Path, [System.Text.Encoding]::UTF8)
+    return $content.Replace("`r`n", "`n").Replace("`r", "`n")
   }
   catch {
     Add-Issue "Cannot read required document: $Label"
@@ -157,7 +158,140 @@ function Read-Utf8Document {
   }
 }
 
-function Test-SourceContract {
+function Get-MarkdownSectionBody {
+  param(
+    [string]$Content,
+    [string]$Label,
+    [string]$Heading
+  )
+
+  if ($null -eq $Content) {
+    return $null
+  }
+
+  $pattern = '(?ms)^#{2,6}[ \t]+' + [regex]::Escape($Heading) + '[ \t]*\r?\n(?<body>.*?)(?=^#{1,6}[ \t]+|\z)'
+  $matches = [regex]::Matches($Content, $pattern)
+  if ($matches.Count -eq 0) {
+    Add-Issue "Missing structured source section in ${Label}: $Heading"
+    return $null
+  }
+  if ($matches.Count -gt 1) {
+    Add-Issue "Duplicate structured source section in ${Label}: $Heading"
+    return $null
+  }
+
+  return $matches[0].Groups['body'].Value
+}
+
+function Test-ContractPattern {
+  param(
+    [string]$Section,
+    [string]$Pattern,
+    [string]$Message
+  )
+
+  if ($null -ne $Section -and -not [regex]::IsMatch($Section, $Pattern)) {
+    Add-Issue $Message
+  }
+}
+
+function Get-YamlRecordBody {
+  param(
+    [string]$Section,
+    [string]$Label,
+    [string]$Heading
+  )
+
+  if ($null -eq $Section) {
+    return $null
+  }
+
+  $matches = [regex]::Matches($Section, '(?ms)```yaml[ \t]*\r?\n(?<body>.*?)\r?\n```')
+  if ($matches.Count -ne 1) {
+    Add-Issue "Expected exactly one YAML source record in ${Label}: $Heading"
+    return $null
+  }
+
+  return $matches[0].Groups['body'].Value
+}
+
+function Test-YamlContractField {
+  param(
+    [string]$Record,
+    [string]$Name,
+    [string]$Expected,
+    [string]$Message
+  )
+
+  if ($null -eq $Record) {
+    return
+  }
+
+  $pattern = '(?m)^[ \t]*' + [regex]::Escape($Name) + ':[ \t]*(?<value>[^\r\n]*?)[ \t]*$'
+  $matches = [regex]::Matches($Record, $pattern)
+  if ($matches.Count -ne 1 -or $matches[0].Groups['value'].Value -cne $Expected) {
+    Add-Issue $Message
+  }
+}
+
+function Get-StructuredRecordLine {
+  param(
+    [string]$Section,
+    [string]$Label,
+    [string]$Heading,
+    [string]$RecordPrefix
+  )
+
+  if ($null -eq $Section) {
+    return $null
+  }
+
+  $pattern = '(?m)^' + [regex]::Escape($RecordPrefix) + '[^\r\n]*$'
+  $matches = [regex]::Matches($Section, $pattern)
+  if ($matches.Count -eq 0) {
+    Add-Issue "Missing structured source record in ${Label}: $Heading"
+    return $null
+  }
+  if ($matches.Count -gt 1) {
+    Add-Issue "Duplicate structured source record in ${Label}: $Heading"
+    return $null
+  }
+
+  return $matches[0].Value
+}
+
+function Test-LabeledBulletField {
+  param(
+    [string]$Section,
+    [string]$FieldLabel,
+    [string]$Expected,
+    [string]$Message
+  )
+
+  if ($null -eq $Section) {
+    return
+  }
+
+  $pattern = '(?m)^-[ \t]+' + [regex]::Escape($FieldLabel) + '(?<value>[^\r\n]*?)[ \t]*$'
+  $matches = [regex]::Matches($Section, $pattern)
+  if ($matches.Count -ne 1 -or $matches[0].Groups['value'].Value -cne $Expected) {
+    Add-Issue $Message
+  }
+}
+
+function Test-ExactRecord {
+  param(
+    [string]$Record,
+    [string]$Pattern,
+    [string]$Message
+  )
+
+  if ($null -ne $Record -and -not [regex]::IsMatch($Record, $Pattern)) {
+    Add-Issue $Message
+  }
+}
+
+function Test-DocumentContracts {
   param(
     [string]$Content,
     [string]$Label
@@ -167,24 +301,79 @@ function Test-SourceContract {
     return
   }
 
-  $sourceIndex = $Content.IndexOf($sourceSlug, [System.StringComparison]::Ordinal)
-  if ($sourceIndex -lt 0) {
-    Add-Issue "Source contract missing from ${Label}: $sourceSlug"
+  $marketing = Get-MarkdownSectionBody -Content $Content -Label $Label -Heading 'Marketing Skills'
+  $installer = Get-MarkdownSectionBody -Content $Content -Label $Label -Heading 'Agent Skills CLI'
+
+  if ($Label -in @('extension README', 'install guide')) {
+    $marketingRecord = Get-YamlRecordBody -Section $marketing -Label $Label -Heading 'Marketing Skills'
+    Test-YamlContractField -Record $marketingRecord -Name 'repository' -Expected $sourceRepository -Message "Marketing Skills contract mismatch in ${Label}: repository"
+    Test-YamlContractField -Record $marketingRecord -Name 'version' -Expected $sourceVersion -Message "Marketing Skills contract mismatch in ${Label}: version"
+    Test-YamlContractField -Record $marketingRecord -Name 'commit' -Expected $sourceCommit -Message "Marketing Skills contract mismatch in ${Label}: commit"
+    Test-YamlContractField -Record $marketingRecord -Name 'license' -Expected $sourceLicense -Message "Marketing Skills contract mismatch in ${Label}: license"
+
+    $installerRecord = Get-YamlRecordBody -Section $installer -Label $Label -Heading 'Agent Skills CLI'
+    Test-YamlContractField -Record $installerRecord -Name 'repository' -Expected $installerRepository -Message "Agent Skills CLI contract mismatch in ${Label}: repository"
+    Test-YamlContractField -Record $installerRecord -Name 'version' -Expected $installerVersion -Message "Agent Skills CLI contract mismatch in ${Label}: version"
+    Test-YamlContractField -Record $installerRecord -Name 'license' -Expected $installerLicense -Message "Agent Skills CLI contract mismatch in ${Label}: license"
+    Test-YamlContractField -Record $installerRecord -Name 'agent' -Expected $installerAgent -Message "Agent Skills CLI contract mismatch in ${Label}: agent"
+    Test-YamlContractField -Record $installerRecord -Name 'scope' -Expected $installerScope -Message "Agent Skills CLI contract mismatch in ${Label}: scope"
+    Test-YamlContractField -Record $installerRecord -Name 'mode' -Expected $installerMode -Message "Agent Skills CLI contract mismatch in ${Label}: mode"
+    Test-YamlContractField -Record $installerRecord -Name 'confirmation' -Expected 'yes' -Message "Agent Skills CLI contract mismatch in ${Label}: confirmation"
+    Test-YamlContractField -Record $installerRecord -Name 'telemetry_disabled' -Expected 'true' -Message "Agent Skills CLI contract mismatch in ${Label}: telemetry_disabled"
+    Test-YamlContractField -Record $installerRecord -Name 'telemetry_variable' -Expected 'DISABLE_TELEMETRY=1' -Message "Agent Skills CLI contract mismatch in ${Label}: telemetry_variable"
     return
   }
 
-  $installerIndex = $Content.IndexOf($installerSlug, $sourceIndex + $sourceSlug.Length, [System.StringComparison]::Ordinal)
-  if ($installerIndex -lt 0) {
-    Add-Issue "Source contract boundary missing from ${Label}: $installerSlug"
-    $sourceRecord = $Content.Substring($sourceIndex)
-  } else {
-    $sourceRecord = $Content.Substring($sourceIndex, $installerIndex - $sourceIndex)
+  if ($Label -ceq 'source-provenance.md') {
+    $fullWidthColon = [char]0xFF1A
+    $upstreamRepository = (([char]0x4E0A) + ([char]0x6E38) + ([char]0x4ED3) + ([char]0x5E93))
+    $fixedVersion = (([char]0x56FA) + ([char]0x5B9A) + ([char]0x7248) + ([char]0x672C))
+    $fixedCommit = (([char]0x56FA) + ([char]0x5B9A) + ' commit')
+    $license = (([char]0x8BB8) + ([char]0x53EF))
+    $projectInstall = (([char]0x4F7F) + ([char]0x7528) + ([char]0x9879) + ([char]0x76EE) + ([char]0x7EA7) + ([char]0x672C) + ([char]0x5730) + ([char]0x5B89) + ([char]0x88C5))
+    $telemetryInstall = (([char]0x5B89) + ([char]0x88C5) + ([char]0x65F6) + ([char]0x8BBE) + ([char]0x7F6E))
+    $bulletPrefix = '- '
+
+    Test-LabeledBulletField -Section $marketing -FieldLabel ($upstreamRepository + $fullWidthColon) -Expected $sourceRepository -Message "Marketing Skills contract mismatch in ${Label}: repository"
+    Test-LabeledBulletField -Section $marketing -FieldLabel ($fixedVersion + $fullWidthColon) -Expected $sourceVersion -Message "Marketing Skills contract mismatch in ${Label}: version"
+    Test-LabeledBulletField -Section $marketing -FieldLabel ($fixedCommit + $fullWidthColon) -Expected ('`' + $sourceCommit + '`') -Message "Marketing Skills contract mismatch in ${Label}: commit"
+    Test-LabeledBulletField -Section $marketing -FieldLabel ($license + $fullWidthColon) -Expected $sourceLicense -Message "Marketing Skills contract mismatch in ${Label}: license"
+
+    Test-LabeledBulletField -Section $installer -FieldLabel ($upstreamRepository + $fullWidthColon) -Expected $installerRepository -Message "Agent Skills CLI contract mismatch in ${Label}: repository"
+    Test-LabeledBulletField -Section $installer -FieldLabel ($fixedVersion + $fullWidthColon) -Expected $installerVersion -Message "Agent Skills CLI contract mismatch in ${Label}: version"
+    Test-LabeledBulletField -Section $installer -FieldLabel ($license + $fullWidthColon) -Expected $installerLicense -Message "Agent Skills CLI contract mismatch in ${Label}: license"
+
+    $projectRecord = Get-StructuredRecordLine -Section $installer -Label $Label -Heading 'Agent Skills CLI project install' -RecordPrefix ($bulletPrefix + $projectInstall)
+    $projectPattern = '^- \u4F7F\u7528\u9879\u76EE\u7EA7\u672C\u5730\u5B89\u88C5\uFF0C\u76EE\u6807 agent \u4E3A `codex`\uFF0C\u5E76\u4F7F\u7528 `--copy` \u548C `--yes`\u3002[ \t]*$'
+    Test-ExactRecord -Record $projectRecord -Pattern $projectPattern -Message "Agent Skills CLI contract mismatch in ${Label}: agent"
+    Test-ExactRecord -Record $projectRecord -Pattern $projectPattern -Message "Agent Skills CLI contract mismatch in ${Label}: scope"
+    Test-ExactRecord -Record $projectRecord -Pattern $projectPattern -Message "Agent Skills CLI contract mismatch in ${Label}: mode"
+    Test-ExactRecord -Record $projectRecord -Pattern $projectPattern -Message "Agent Skills CLI contract mismatch in ${Label}: confirmation"
+
+    $telemetryRecord = Get-StructuredRecordLine -Section $installer -Label $Label -Heading 'Agent Skills CLI telemetry' -RecordPrefix ($bulletPrefix + $telemetryInstall)
+    $telemetryPattern = '^- \u5B89\u88C5\u65F6\u8BBE\u7F6E `DISABLE_TELEMETRY=1`\uFF0C\u9009\u62E9\u9000\u51FA\u533F\u540D\u9065\u6D4B\u3002[ \t]*$'
+    Test-ExactRecord -Record $telemetryRecord -Pattern $telemetryPattern -Message "Agent Skills CLI contract mismatch in ${Label}: telemetry_variable"
+    return
   }
 
-  foreach ($fragment in @($sourceVersion, $sourceCommit, $sourceLicense)) {
-    if ($sourceRecord.IndexOf($fragment, [System.StringComparison]::Ordinal) -lt 0) {
-      Add-Issue "Source contract missing from ${Label}: $fragment"
-    }
+  if ($Label -ceq 'NOTICE.md') {
+    $marketingRecord = Get-StructuredRecordLine -Section $marketing -Label $Label -Heading 'Marketing Skills' -RecordPrefix 'Marketing Skills '
+    $marketingPattern = '^Marketing Skills \u6765\u81EA `' + [regex]::Escape($sourceSlug) + '`\uFF0C\u56FA\u5B9A\u4E3A ' + [regex]::Escape($sourceVersion) + '\u3001commit `' + [regex]::Escape($sourceCommit) + '`\uFF0C\u91C7\u7528 ' + [regex]::Escape($sourceLicense) + ' \u8BB8\u53EF\u3002\u672C\u9879\u76EE\u53EA\u9009\u62E9 `product-marketing`\u3001`customer-research`\u3001`content-strategy`\u3001`marketing-loops` \u548C `copywriting` \u4E94\u4E2A Skill\uFF0C\u4E0D\u5B89\u88C5\u5B8C\u6574\u4E0A\u6E38\u4ED3\u5E93\u3002[ \t]*$'
+    Test-ExactRecord -Record $marketingRecord -Pattern $marketingPattern -Message "Marketing Skills contract mismatch in ${Label}: repository"
+    Test-ExactRecord -Record $marketingRecord -Pattern $marketingPattern -Message "Marketing Skills contract mismatch in ${Label}: version"
+    Test-ExactRecord -Record $marketingRecord -Pattern $marketingPattern -Message "Marketing Skills contract mismatch in ${Label}: commit"
+    Test-ExactRecord -Record $marketingRecord -Pattern $marketingPattern -Message "Marketing Skills contract mismatch in ${Label}: license"
+
+    $installerRecord = Get-StructuredRecordLine -Section $installer -Label $Label -Heading 'Agent Skills CLI' -RecordPrefix 'Agent Skills CLI '
+    $installerPattern = '^Agent Skills CLI \u6765\u81EA `' + [regex]::Escape($installerSlug) + '`\uFF0C\u56FA\u5B9A\u4E3A ' + [regex]::Escape($installerVersion) + '\uFF0C\u91C7\u7528 ' + [regex]::Escape($installerLicense) + ' \u8BB8\u53EF\u3002\u5B89\u88C5\u4EC5\u53D1\u751F\u5728\u8BFB\u8005\u81EA\u5DF1\u7684\u9879\u76EE\u5185\uFF0C\u76EE\u6807 agent \u4E3A `codex`\uFF0C\u4F7F\u7528 `--copy`\u3001`--yes`\uFF0C\u5E76\u901A\u8FC7 `DISABLE_TELEMETRY=1` \u9009\u62E9\u9000\u51FA\u533F\u540D\u9065\u6D4B\u3002[ \t]*$'
+    Test-ExactRecord -Record $installerRecord -Pattern $installerPattern -Message "Agent Skills CLI contract mismatch in ${Label}: repository"
+    Test-ExactRecord -Record $installerRecord -Pattern $installerPattern -Message "Agent Skills CLI contract mismatch in ${Label}: version"
+    Test-ExactRecord -Record $installerRecord -Pattern $installerPattern -Message "Agent Skills CLI contract mismatch in ${Label}: license"
+    Test-ExactRecord -Record $installerRecord -Pattern $installerPattern -Message "Agent Skills CLI contract mismatch in ${Label}: agent"
+    Test-ExactRecord -Record $installerRecord -Pattern $installerPattern -Message "Agent Skills CLI contract mismatch in ${Label}: scope"
+    Test-ExactRecord -Record $installerRecord -Pattern $installerPattern -Message "Agent Skills CLI contract mismatch in ${Label}: mode"
+    Test-ExactRecord -Record $installerRecord -Pattern $installerPattern -Message "Agent Skills CLI contract mismatch in ${Label}: confirmation"
+    Test-ExactRecord -Record $installerRecord -Pattern $installerPattern -Message "Agent Skills CLI contract mismatch in ${Label}: telemetry_variable"
   }
 }
 
@@ -202,14 +391,19 @@ foreach ($path in @($rootFullPath, $extensionsRoot, $extensionFullPath)) {
 
 $manifest = $null
 if (-not $extensionPathSafe) {
-} elseif (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
-  Add-Issue 'Extension manifest is missing'
 } else {
-  try {
-    $manifest = Get-Content -Raw -Encoding UTF8 -LiteralPath $manifestPath | ConvertFrom-Json
-  }
-  catch {
-    Add-Issue 'Extension manifest JSON is invalid'
+  $manifestItem = Get-Item -LiteralPath $manifestPath -Force -ErrorAction SilentlyContinue
+  if ($null -eq $manifestItem -or $manifestItem.PSIsContainer) {
+    Add-Issue 'Extension manifest is missing'
+  } elseif (($manifestItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+    Add-Issue 'Extension manifest is a reparse point'
+  } else {
+    try {
+      $manifest = Get-Content -Raw -Encoding UTF8 -LiteralPath $manifestPath | ConvertFrom-Json
+    }
+    catch {
+      Add-Issue 'Extension manifest JSON is invalid'
+    }
   }
 }
 
@@ -283,8 +477,9 @@ if ($null -ne $manifest) {
         Add-Issue "Missing manifest file array: files.$groupName"
         $entries = @()
       } elseif ($null -eq $groupProperty.Value) {
+        Add-Issue "Manifest file group is not an array: files.$groupName"
         $entries = @()
-      } elseif ($groupProperty.Value -is [string] -or -not ($groupProperty.Value -is [System.Collections.IEnumerable])) {
+      } elseif (-not ($groupProperty.Value -is [System.Array])) {
         Add-Issue "Manifest file group is not an array: files.$groupName"
         $entries = @($groupProperty.Value)
       } else {
@@ -409,10 +604,10 @@ if ($extensionPathSafe) {
 }
 $sourceProvenance = Read-Utf8Document -Path $sourceProvenancePath -Label 'source-provenance.md'
 $notice = Read-Utf8Document -Path $noticePath -Label 'NOTICE.md'
-Test-SourceContract -Content $sourceProvenance -Label 'source-provenance.md'
-Test-SourceContract -Content $notice -Label 'NOTICE.md'
-Test-SourceContract -Content $extensionReadme -Label 'extension README'
-Test-SourceContract -Content $installGuide -Label 'install guide'
+Test-DocumentContracts -Content $sourceProvenance -Label 'source-provenance.md'
+Test-DocumentContracts -Content $notice -Label 'NOTICE.md'
+Test-DocumentContracts -Content $extensionReadme -Label 'extension README'
+Test-DocumentContracts -Content $installGuide -Label 'install guide'
 
 if ($null -ne $installGuide) {
   $commandMatches = [regex]::Matches($installGuide, '(?im)^[ \t]*npx[ \t]+skills@[^ \t\r\n]+[ \t]+add[^\r\n]*$')
