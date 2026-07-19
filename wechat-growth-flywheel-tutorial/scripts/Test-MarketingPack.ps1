@@ -172,6 +172,7 @@ function Get-MarkdownHeadings {
   $fenceLength = 0
   $fenceIndentMinimum = 0
   $fenceIndentMaximum = 3
+  $fenceContentIndent = $null
   $paragraphLines = @()
 
   for ($index = 0; $index -lt $lines.Count; $index++) {
@@ -184,12 +185,27 @@ function Get-MarkdownHeadings {
     }
 
     if ($null -ne $fenceCharacter) {
+      if ($null -ne $fenceContentIndent -and -not [string]::IsNullOrWhiteSpace($line)) {
+        $lineIndent = [regex]::Match($line, '^ *').Value.Length
+        if ($lineIndent -lt [int]$fenceContentIndent) {
+          $fenceCharacter = $null
+          $fenceLength = 0
+          $fenceIndentMinimum = 0
+          $fenceIndentMaximum = 3
+          $fenceContentIndent = $null
+          $paragraphLines = @()
+          $index--
+          continue
+        }
+      }
+
       $closingPattern = '^[ ]{' + $fenceIndentMinimum + ',' + $fenceIndentMaximum + '}' + [regex]::Escape($fenceCharacter) + '{' + $fenceLength + ',}[ \t]*$'
       if ([regex]::IsMatch($line, $closingPattern)) {
         $fenceCharacter = $null
         $fenceLength = 0
         $fenceIndentMinimum = 0
         $fenceIndentMaximum = 3
+        $fenceContentIndent = $null
       }
       $paragraphLines = @()
       $lineStart = $nextLineStart
@@ -207,9 +223,11 @@ function Get-MarkdownHeadings {
         if ($fenceMatch.Groups['list'].Success) {
           $fenceIndentMinimum = $fenceMatch.Groups['leading'].Value.Length + $fenceMatch.Groups['list'].Value.Length + $fenceMatch.Groups['padding'].Value.Length
           $fenceIndentMaximum = $fenceIndentMinimum + 3
+          $fenceContentIndent = $fenceIndentMinimum
         } else {
           $fenceIndentMinimum = 0
           $fenceIndentMaximum = 3
+          $fenceContentIndent = $null
         }
         $paragraphLines = @()
         $lineStart = $nextLineStart
