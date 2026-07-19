@@ -812,6 +812,66 @@ try {
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
     Assert-Rejected 'ordered list fence ends on nonblank outdent' $result $duplicateHeadingMessages
 
+    $package = New-ValidatorSandbox 'continued-list-backtick-outdent'
+    $readmePath = Join-Path (Join-Path $package $extensionRelative) 'README.md'
+    $readme = Get-Content -Raw -Encoding UTF8 -LiteralPath $readmePath
+    $fixture = @(
+      '- list item',
+      '  continued content',
+      '',
+      ("  {0}text" -f $backtickFence),
+      '  harmless',
+      ' ## Marketing Skills',
+      'duplicate: true',
+      '',
+      'Agent Skills CLI',
+      '----------------',
+      'duplicate: true'
+    ) -join [Environment]::NewLine
+    Write-Utf8File $readmePath ($readme + [Environment]::NewLine + $fixture + [Environment]::NewLine)
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Rejected 'continued unordered list fence ends on nonblank outdent' $result $duplicateHeadingMessages
+
+    $package = New-ValidatorSandbox 'continued-list-tilde-outdent'
+    $readmePath = Join-Path (Join-Path $package $extensionRelative) 'README.md'
+    $readme = Get-Content -Raw -Encoding UTF8 -LiteralPath $readmePath
+    $fixture = @(
+      '1. list item',
+      '   continued content',
+      '',
+      '   ~~~~text',
+      '   harmless',
+      '  ## Marketing Skills',
+      'duplicate: true',
+      '',
+      'Agent Skills CLI',
+      '================',
+      'duplicate: true'
+    ) -join [Environment]::NewLine
+    Write-Utf8File $readmePath ($readme + [Environment]::NewLine + $fixture + [Environment]::NewLine)
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Rejected 'continued ordered list fence ends on nonblank outdent' $result $duplicateHeadingMessages
+
+    $package = New-ValidatorSandbox 'stale-list-top-level-fence'
+    $readmePath = Join-Path (Join-Path $package $extensionRelative) 'README.md'
+    $readme = Get-Content -Raw -Encoding UTF8 -LiteralPath $readmePath
+    $fixture = @(
+      '- list item',
+      'outside paragraph',
+      '',
+      ("  {0}text" -f $backtickFence),
+      '  harmless',
+      '## Marketing Skills',
+      'duplicate: true',
+      '',
+      'Agent Skills CLI',
+      '----------------',
+      'duplicate: true'
+    ) -join [Environment]::NewLine
+    Write-Utf8File $readmePath ($readme + [Environment]::NewLine + $fixture + [Environment]::NewLine)
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Accepted 'ended list does not capture later top-level indented fence' $result 'MARKETING_PACK_OK mode=repository files=2 skills=5'
+
     $package = New-ValidatorSandbox 'top-level-unclosed-fence'
     $readmePath = Join-Path (Join-Path $package $extensionRelative) 'README.md'
     $readme = Get-Content -Raw -Encoding UTF8 -LiteralPath $readmePath

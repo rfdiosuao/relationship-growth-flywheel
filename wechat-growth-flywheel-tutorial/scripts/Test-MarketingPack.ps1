@@ -173,6 +173,7 @@ function Get-MarkdownHeadings {
   $fenceIndentMinimum = 0
   $fenceIndentMaximum = 3
   $fenceContentIndent = $null
+  $activeListContentIndent = $null
   $paragraphLines = @()
 
   for ($index = 0; $index -lt $lines.Count; $index++) {
@@ -193,6 +194,7 @@ function Get-MarkdownHeadings {
           $fenceIndentMinimum = 0
           $fenceIndentMaximum = 3
           $fenceContentIndent = $null
+          $activeListContentIndent = $null
           $paragraphLines = @()
           $index--
           continue
@@ -212,22 +214,47 @@ function Get-MarkdownHeadings {
       continue
     }
 
-    $fenceMatch = [regex]::Match($line, '^(?<leading> {0,3})(?:(?<list>[-+*]|\d{1,9}[.)])(?<padding> {1,4}))?(?<marker>\x60{3,}|~{3,})(?<info>.*)$')
+    if ($null -ne $activeListContentIndent -and -not [string]::IsNullOrWhiteSpace($line)) {
+      $lineIndent = [regex]::Match($line, '^ *').Value.Length
+      if ($lineIndent -lt [int]$activeListContentIndent) {
+        $activeListContentIndent = $null
+        $paragraphLines = @()
+      }
+    }
+
+    $fenceMatch = [regex]::Match($line, '^(?<leading> *)(?:(?<list>[-+*]|\d{1,9}[.)])(?<padding> {1,4}))?(?<marker>\x60{3,}|~{3,})(?<info>.*)$')
     if ($fenceMatch.Success) {
+      $leadingLength = $fenceMatch.Groups['leading'].Value.Length
+      $listContentIndent = $null
+      $fenceAllowed = $false
+      if ($fenceMatch.Groups['list'].Success) {
+        if ($leadingLength -le 3 -or ($null -ne $activeListContentIndent -and $leadingLength -ge [int]$activeListContentIndent)) {
+          $listContentIndent = $leadingLength + $fenceMatch.Groups['list'].Value.Length + $fenceMatch.Groups['padding'].Value.Length
+          $fenceAllowed = $true
+        }
+      } elseif ($null -ne $activeListContentIndent -and $leadingLength -ge [int]$activeListContentIndent -and $leadingLength -le ([int]$activeListContentIndent + 3)) {
+        $listContentIndent = [int]$activeListContentIndent
+        $fenceAllowed = $true
+      } elseif ($leadingLength -le 3) {
+        $fenceAllowed = $true
+      }
+
       $marker = $fenceMatch.Groups['marker'].Value
       $candidateCharacter = $marker.Substring(0, 1)
       $info = $fenceMatch.Groups['info'].Value
-      if ($candidateCharacter -cne ([string][char]0x60) -or $info.IndexOf([char]0x60) -lt 0) {
+      if ($fenceAllowed -and ($candidateCharacter -cne ([string][char]0x60) -or $info.IndexOf([char]0x60) -lt 0)) {
         $fenceCharacter = $candidateCharacter
         $fenceLength = $marker.Length
-        if ($fenceMatch.Groups['list'].Success) {
-          $fenceIndentMinimum = $fenceMatch.Groups['leading'].Value.Length + $fenceMatch.Groups['list'].Value.Length + $fenceMatch.Groups['padding'].Value.Length
+        if ($null -ne $listContentIndent) {
+          $fenceIndentMinimum = [int]$listContentIndent
           $fenceIndentMaximum = $fenceIndentMinimum + 3
           $fenceContentIndent = $fenceIndentMinimum
+          $activeListContentIndent = $fenceIndentMinimum
         } else {
           $fenceIndentMinimum = 0
           $fenceIndentMaximum = 3
           $fenceContentIndent = $null
+          $activeListContentIndent = $null
         }
         $paragraphLines = @()
         $lineStart = $nextLineStart
@@ -279,6 +306,17 @@ function Get-MarkdownHeadings {
       $paragraphLines = @()
       $lineStart = $nextLineStart
       continue
+    }
+
+    $listItemMatch = [regex]::Match($line, '^(?<leading> *)(?<list>[-+*]|\d{1,9}[.)])(?<padding> {1,4})(?<content>.*)$')
+    if ($listItemMatch.Success) {
+      $leadingLength = $listItemMatch.Groups['leading'].Value.Length
+      if ($leadingLength -le 3 -or ($null -ne $activeListContentIndent -and $leadingLength -ge [int]$activeListContentIndent)) {
+        $activeListContentIndent = $leadingLength + $listItemMatch.Groups['list'].Value.Length + $listItemMatch.Groups['padding'].Value.Length
+        $paragraphLines = @()
+        $lineStart = $nextLineStart
+        continue
+      }
     }
 
     if ([string]::IsNullOrWhiteSpace($line) -or [regex]::IsMatch($line, '^(?: {4}|\t)')) {
