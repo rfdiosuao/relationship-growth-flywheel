@@ -78,6 +78,27 @@ function Set-SandboxVaultManifestMode {
   Write-Utf8File $path ($manifest | ConvertTo-Json -Depth 4)
 }
 
+function Remove-DirectoryJunction {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string]$Path
+  )
+
+  if (-not (Test-Path -LiteralPath $Path)) {
+    return
+  }
+
+  $item = Get-Item -LiteralPath $Path -Force
+  if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0) {
+    throw "Refusing to remove non-reparse directory fixture: $Path"
+  }
+
+  $item.Delete()
+  if (Test-Path -LiteralPath $Path) {
+    throw "Failed to remove reparse directory fixture: $Path"
+  }
+}
+
 function Invoke-Validator {
   param(
     [Parameter(Mandatory = $true)]
@@ -421,6 +442,44 @@ try {
   $result = Invoke-Validator (Join-Path $package 'scripts\Test-Privacy.ps1')
   Assert-Rejected 'privacy rejects assigned verbatim quote' $result @('quote.md', 'raw-quote')
 
+  $privacyBoundaryFixtures = @(
+    [pscustomobject]@{
+      Sandbox = 'privacy-angle-prose-placeholder'
+      Name = 'privacy rejects prose disguised as angle placeholder'
+      RelativePath = 'quote.md'
+      Content = 'raw_quote: <fixture quote>'
+      Expected = @('quote.md', 'raw-quote')
+    },
+    [pscustomobject]@{
+      Sandbox = 'privacy-braced-prose-placeholder'
+      Name = 'privacy rejects prose disguised as braced placeholder'
+      RelativePath = 'identity.md'
+      Content = 'contact_id: ${real contact id}'
+      Expected = @('identity.md', 'identity-field')
+    },
+    [pscustomobject]@{
+      Sandbox = 'privacy-compact-json-identity'
+      Name = 'privacy rejects compact JSON identity field'
+      RelativePath = 'identity.json'
+      Content = '{"meta":1,"contact_id":"contact-fixture"}'
+      Expected = @('identity.json', 'identity-field')
+    },
+    [pscustomobject]@{
+      Sandbox = 'privacy-compact-json-raw-quote'
+      Name = 'privacy rejects compact JSON raw quote field'
+      RelativePath = 'quote.json'
+      Content = '{"meta":1,"verbatim_quote":"fixture quote"}'
+      Expected = @('quote.json', 'raw-quote')
+    }
+  )
+
+  foreach ($fixture in $privacyBoundaryFixtures) {
+    $package = New-ValidatorSandbox $fixture.Sandbox
+    Write-Utf8File (Join-Path $package $fixture.RelativePath) $fixture.Content
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-Privacy.ps1')
+    Assert-Rejected $fixture.Name $result $fixture.Expected
+  }
+
   $package = New-ValidatorSandbox 'privacy-allowed-placeholders'
   $allowedLines = @(
     'contact_id: ""',
@@ -436,6 +495,13 @@ try {
   Write-Utf8File (Join-Path $package '.agents\product-marketing.md') ($allowedLines -join [Environment]::NewLine)
   $result = Invoke-Validator (Join-Path $package 'scripts\Test-Privacy.ps1')
   Assert-Accepted 'privacy allows placeholders and synthetic agent note' $result 'PRIVACY_OK'
+
+  $ancestorSandbox = Join-Path $tempRoot 'privacy-ancestor\.agents\skills\workspace'
+  New-Item -ItemType Directory -Path $ancestorSandbox -Force | Out-Null
+  Copy-Item -LiteralPath $sourcePackage -Destination $ancestorSandbox -Recurse -Force
+  $package = Join-Path $ancestorSandbox 'wechat-growth-flywheel-tutorial'
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-Privacy.ps1')
+  Assert-Accepted 'privacy ignores vendored segment outside scan root' $result 'PRIVACY_OK'
 
   $package = New-ValidatorSandbox 'privacy-zip-content'
   $staging = Join-Path $tempRoot 'zip-staging'
@@ -547,6 +613,50 @@ try {
     Write-Utf8File $manifestPath ($manifest | ConvertTo-Json -Depth 4)
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-Vault.ps1') @('-Mode', 'starter')
     Assert-Rejected ("vault rejects manifested forbidden path {0}" -f $fixture.RelativePath) $result @($fixture.ExpectedRule, $fixture.RelativePath)
+  }
+
+  $package = New-ValidatorSandbox 'vault-reparse-tree'
+  $vaultRoot = Get-SandboxVaultRoot -Package $package -Mode starter
+  $externalTarget = Join-Path ([System.IO.Path]::GetTempPath()) ('task2-vault-reparse-target-' + [guid]::NewGuid().ToString('N'))
+  $junctionPath = Join-Path $vaultRoot 'external-link'
+  try {
+    New-Item -ItemType Directory -Path $externalTarget -Force | Out-Null
+    New-Item -ItemType Junction -Path $junctionPath -Target $externalTarget -ErrorAction Stop | Out-Null
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-Vault.ps1') @('-Mode', 'starter')
+    Assert-Rejected 'vault rejects reparse point in actual tree' $result @('Reparse point in Vault', 'external-link')
+  }
+  finally {
+    Remove-DirectoryJunction -Path $junctionPath
+    if (Test-Path -LiteralPath $externalTarget) {
+      Remove-Item -LiteralPath $externalTarget -Recurse -Force
+    }
+    if (Test-Path -LiteralPath $externalTarget) {
+      throw "Failed to remove external reparse target fixture: $externalTarget"
+    }
+  }
+
+  $package = New-ValidatorSandbox 'vault-reparse-manifest'
+  $vaultRoot = Get-SandboxVaultRoot -Package $package -Mode starter
+  $externalTarget = Join-Path ([System.IO.Path]::GetTempPath()) ('task2-vault-reparse-target-' + [guid]::NewGuid().ToString('N'))
+  $junctionPath = Join-Path $vaultRoot 'external-link'
+  try {
+    Write-Utf8File (Join-Path $externalTarget 'outside.md') 'fixture'
+    New-Item -ItemType Junction -Path $junctionPath -Target $externalTarget -ErrorAction Stop | Out-Null
+    $manifestPath = Join-Path $package 'vault-manifest.json'
+    $manifest = Get-Content -Raw -Encoding UTF8 -LiteralPath $manifestPath | ConvertFrom-Json
+    $manifest.starter = @($manifest.starter) + @('external-link/outside.md')
+    Write-Utf8File $manifestPath ($manifest | ConvertTo-Json -Depth 4)
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-Vault.ps1') @('-Mode', 'starter')
+    Assert-Rejected 'vault rejects manifest path through reparse point' $result @('Manifest path crosses reparse point', 'external-link/outside.md')
+  }
+  finally {
+    Remove-DirectoryJunction -Path $junctionPath
+    if (Test-Path -LiteralPath $externalTarget) {
+      Remove-Item -LiteralPath $externalTarget -Recurse -Force
+    }
+    if (Test-Path -LiteralPath $externalTarget) {
+      throw "Failed to remove external reparse target fixture: $externalTarget"
+    }
   }
 
   $package = New-ValidatorSandbox 'clean-baseline'

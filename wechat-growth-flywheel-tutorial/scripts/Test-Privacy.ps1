@@ -65,6 +65,16 @@ $contentRules = @(
     AssignedValue = $true
   },
   [pscustomobject]@{
+    Name = 'identity-field'
+    Pattern = '(?i)(?:[{,])\s*"(?:wechat_id|\u5fae\u4fe1\u53f7|group_name|\u7fa4\u540d|contact_id|session_id|conversation_id)"\s*:\s*(?<value>"(?:\\.|[^"\\])*"|[^,}]+)'
+    AssignedValue = $true
+  },
+  [pscustomobject]@{
+    Name = 'raw-quote'
+    Pattern = '(?i)(?:[{,])\s*"(?:(?:raw|verbatim)[_-]?(?:quote|text))"\s*:\s*(?<value>"(?:\\.|[^"\\])*"|[^,}]+)'
+    AssignedValue = $true
+  },
+  [pscustomobject]@{
     Name = 'absolute-path'
     Pattern = '(?i)(?<![A-Za-z0-9_])[A-Z]:[\\/]'
   },
@@ -122,17 +132,28 @@ function Test-IsSafeAssignedValue {
     }
   }
 
-  $placeholderPattern = '(?i)^(?:null|unknown|<[^<>]+>|\$\{[^{}]+\}|\$env:[A-Z_][A-Z0-9_]*|(?:REPLACE_|YOUR_|EXAMPLE_)[A-Z0-9_-]+|CHANGEME(?:_[A-Z0-9_-]+)?|PLACEHOLDER(?:_[A-Z0-9_-]+)?)$'
+  $placeholderPattern = '(?i)^(?:null|unknown|<[A-Z_][A-Z0-9_]*>|\$\{[A-Z_][A-Z0-9_]*\}|\$env:[A-Z_][A-Z0-9_]*|(?:REPLACE_|YOUR_|EXAMPLE_)[A-Z0-9_-]+|CHANGEME(?:_[A-Z0-9_-]+)?|PLACEHOLDER(?:_[A-Z0-9_-]+)?)$'
   return [regex]::IsMatch($candidate, $placeholderPattern)
 }
 
 function Test-IsVendoredSkillPath {
   param(
     [Parameter(Mandatory = $true)]
-    [string]$Path
+    [string]$ScanRoot,
+
+    [Parameter(Mandatory = $true)]
+    [string]$FullName
   )
 
-  $normalized = $Path -replace '\\', '/'
+  $normalizedRoot = [System.IO.Path]::GetFullPath($ScanRoot).TrimEnd('\', '/')
+  $offset = $normalizedRoot.Length
+  if ($FullName.Length -gt $offset -and
+      ($FullName[$offset] -eq [System.IO.Path]::DirectorySeparatorChar -or
+       $FullName[$offset] -eq [System.IO.Path]::AltDirectorySeparatorChar)) {
+    $offset++
+  }
+
+  $normalized = $FullName.Substring($offset) -replace '\\', '/'
   return [regex]::IsMatch($normalized, '(?i)(?:^|/)\.agents/skills(?:/|$)')
 }
 
@@ -257,7 +278,7 @@ function Test-PublicTree {
       Add-PrivacyIssue ("Forbidden repository metadata: $displayPath")
     }
 
-    if (Test-IsVendoredSkillPath -Path $directory.FullName) {
+    if (Test-IsVendoredSkillPath -ScanRoot $ScanRoot -FullName $directory.FullName) {
       Add-PrivacyIssue ("Forbidden vendored skill directory: $displayPath")
     }
   }
@@ -268,7 +289,7 @@ function Test-PublicTree {
     $extension = $file.Extension.ToLowerInvariant()
     $name = $file.Name.ToLowerInvariant()
 
-    if (Test-IsVendoredSkillPath -Path $file.FullName) {
+    if (Test-IsVendoredSkillPath -ScanRoot $ScanRoot -FullName $file.FullName) {
       Add-PrivacyIssue ("Forbidden vendored skill path: $displayPath")
     }
 
