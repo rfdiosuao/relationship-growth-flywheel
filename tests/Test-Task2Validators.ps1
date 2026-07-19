@@ -470,6 +470,20 @@ try {
       RelativePath = 'quote.json'
       Content = '{"meta":1,"verbatim_quote":"fixture quote"}'
       Expected = @('quote.json', 'raw-quote')
+    },
+    [pscustomobject]@{
+      Sandbox = 'privacy-compact-json-identity-after-safe'
+      Name = 'privacy rejects later compact JSON identity after safe value'
+      RelativePath = 'identity.json'
+      Content = '{"contact_id":null,"session_id":"session-fixture"}'
+      Expected = @('identity.json', 'identity-field')
+    },
+    [pscustomobject]@{
+      Sandbox = 'privacy-compact-json-raw-after-safe'
+      Name = 'privacy rejects later compact JSON raw quote after safe value'
+      RelativePath = 'quote.json'
+      Content = '{"raw_quote":null,"verbatim_quote":"fixture quote"}'
+      Expected = @('quote.json', 'raw-quote')
     }
   )
 

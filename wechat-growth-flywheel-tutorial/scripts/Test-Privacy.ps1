@@ -205,19 +205,17 @@ function Test-TextContent {
   for ($lineIndex = 0; $lineIndex -lt $lines.Count; $lineIndex++) {
     $line = [string]$lines[$lineIndex]
     foreach ($rule in $contentRules) {
-      $match = [regex]::Match($line, $rule.Pattern)
-      if (-not $match.Success) {
-        continue
-      }
+      $matches = [regex]::Matches($line, $rule.Pattern)
+      foreach ($match in $matches) {
+        $assignedValueProperty = $rule.PSObject.Properties['AssignedValue']
+        if ($null -ne $assignedValueProperty -and
+            $assignedValueProperty.Value -and
+            (Test-IsSafeAssignedValue -Value $match.Groups['value'].Value)) {
+          continue
+        }
 
-      $assignedValueProperty = $rule.PSObject.Properties['AssignedValue']
-      if ($null -ne $assignedValueProperty -and
-          $assignedValueProperty.Value -and
-          (Test-IsSafeAssignedValue -Value $match.Groups['value'].Value)) {
-        continue
+        Add-PrivacyIssue ('Sensitive content [{0}]: {1}:{2}' -f $rule.Name, $DisplayPath, ($lineIndex + 1))
       }
-
-      Add-PrivacyIssue ('Sensitive content [{0}]: {1}:{2}' -f $rule.Name, $DisplayPath, ($lineIndex + 1))
     }
   }
 }
