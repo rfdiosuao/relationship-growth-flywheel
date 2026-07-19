@@ -10,6 +10,15 @@
     "screenshots/README.md",
     "dist/README.md"
   ],
+  "marketing": [
+    "LICENSE",
+    "source-provenance.md",
+    "NOTICE.md",
+    "extensions/marketing-skills-growth-pack/extension-manifest.json",
+    "extensions/marketing-skills-growth-pack/README.md",
+    "extensions/marketing-skills-growth-pack/安装与验收.md",
+    "scripts/Test-MarketingPack.ps1"
+  ],
   "final": [
     "README.md",
     "LICENSE",
@@ -27,13 +36,19 @@
     "scripts/Test-Privacy.ps1",
     "scripts/Test-Vault.ps1",
     "scripts/Test-Prompt.ps1",
+    "scripts/Test-MarketingPack.ps1",
+    "extensions/marketing-skills-growth-pack/extension-manifest.json",
+    "extensions/marketing-skills-growth-pack/README.md",
+    "extensions/marketing-skills-growth-pack/安装与验收.md",
     "starter-vault/微信增长飞轮/README.md",
     "example-vault/微信增长飞轮示例/README.md",
+    "screenshots/README.md",
     "screenshots/00-最终总控.png",
     "screenshots/01-精选人物总览.png",
     "screenshots/02-人物卡.png",
     "screenshots/03-供给与需求.png",
     "screenshots/04-机会看板.png",
-    "screenshots/05-本周行动.png"
+    "screenshots/05-本周行动.png",
+    "dist/README.md"
   ]
 }

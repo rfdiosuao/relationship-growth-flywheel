@@ -1,5 +1,5 @@
 param(
-  [ValidateSet('skeleton', 'final')]
+  [ValidateSet('skeleton', 'marketing', 'final')]
   [string]$Phase = 'final'
 )
 
@@ -31,6 +31,37 @@ $required = @($phaseProperty.Value)
 if ($required.Count -eq 0) {
   [Console]::Error.WriteLine("Manifest phase is empty: $Phase")
   exit 1
+}
+
+$finalProperty = $manifest.PSObject.Properties['final']
+if ($null -eq $finalProperty) {
+  $issues += 'Manifest phase is missing: final'
+  $finalRequired = @()
+} else {
+  $finalRequired = @($finalProperty.Value)
+  if ($finalRequired.Count -eq 0) {
+    $issues += 'Manifest phase is empty: final'
+  }
+}
+
+foreach ($basePhase in @('skeleton', 'marketing')) {
+  $baseProperty = $manifest.PSObject.Properties[$basePhase]
+  if ($null -eq $baseProperty) {
+    $issues += "Manifest phase is missing: $basePhase"
+    continue
+  }
+
+  $baseRequired = @($baseProperty.Value)
+  if ($baseRequired.Count -eq 0) {
+    $issues += "Manifest phase is empty: $basePhase"
+    continue
+  }
+
+  foreach ($entry in $baseRequired) {
+    if ($entry -is [string] -and -not ($finalRequired -contains $entry)) {
+      $issues += "Final phase must include $basePhase entry: $entry"
+    }
+  }
 }
 
 $rootFullPath = [System.IO.Path]::GetFullPath($root).TrimEnd('\', '/')

@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "source": {
+    "repository": "https://github.com/coreyhaines31/marketingskills",
+    "version": "v2.8.12",
+    "commit": "67264763cb107d61749f418d081c56e5bcbc0209",
+    "license": "MIT"
+  },
+  "installer": {
+    "repository": "https://github.com/vercel-labs/skills",
+    "version": "1.5.19",
+    "license": "MIT",
+    "agent": "codex",
+    "scope": "project",
+    "mode": "copy",
+    "telemetry_disabled": true
+  },
+  "required_skills": [
+    "product-marketing",
+    "customer-research",
+    "content-strategy",
+    "marketing-loops",
+    "copywriting"
+  ],
+  "forbidden_skills": [
+    "cold-email",
+    "prospecting",
+    "ads",
+    "ad-creative",
+    "social",
+    "emails",
+    "public-relations",
+    "directory-submissions"
+  ],
+  "files": {
+    "docs": [
+      "README.md",
+      "安装与验收.md"
+    ],
+    "overlay": [],
+    "example": []
+  }
+}
