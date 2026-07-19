@@ -69,6 +69,7 @@ Marketing Skills 固定为：
 Agent Skills CLI 固定来源：
 
 - 上游仓库：`https://github.com/vercel-labs/skills`
+- 测试 CLI 版本：1.5.19
 - 使用项目级安装；目标 agent 为 `codex`
 - 安装时关闭匿名遥测：`DISABLE_TELEMETRY=1`
 
@@ -209,7 +210,7 @@ external_action: none
 ```powershell
 $env:DISABLE_TELEMETRY = '1'
 
-npx skills add `
+npx skills@1.5.19 add `
   https://github.com/coreyhaines31/marketingskills/tree/67264763cb107d61749f418d081c56e5bcbc0209 `
   --agent codex `
   --copy `
