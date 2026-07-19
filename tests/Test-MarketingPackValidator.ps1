@@ -593,6 +593,191 @@ try {
       Assert-Rejected 'source documents reject duplicate structured sections' $result @('Duplicate structured source section in extension README: Marketing Skills', 'Duplicate structured source section in extension README: Agent Skills CLI')
     }
 
+    $duplicateHeadingMessages = @(
+      'Duplicate structured source section in extension README: Marketing Skills',
+      'Duplicate structured source section in extension README: Agent Skills CLI'
+    )
+
+    $package = New-ValidatorSandbox 'duplicate-leading-space-atx'
+    $readmePath = Join-Path (Join-Path $package $extensionRelative) 'README.md'
+    $readme = Get-Content -Raw -Encoding UTF8 -LiteralPath $readmePath
+    $fixture = @(
+      ' ## Marketing Skills',
+      'duplicate: true',
+      '',
+      ' ## Agent Skills CLI',
+      'duplicate: true'
+    ) -join [Environment]::NewLine
+    Write-Utf8File $readmePath ($readme + [Environment]::NewLine + $fixture + [Environment]::NewLine)
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Rejected 'source documents reject one-space ATX duplicate sections' $result $duplicateHeadingMessages
+
+    $package = New-ValidatorSandbox 'duplicate-closing-hash-atx'
+    $readmePath = Join-Path (Join-Path $package $extensionRelative) 'README.md'
+    $readme = Get-Content -Raw -Encoding UTF8 -LiteralPath $readmePath
+    $fixture = @(
+      '## Marketing Skills ##',
+      'duplicate: true',
+      '',
+      '## Agent Skills CLI ##',
+      'duplicate: true'
+    ) -join [Environment]::NewLine
+    Write-Utf8File $readmePath ($readme + [Environment]::NewLine + $fixture + [Environment]::NewLine)
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Rejected 'source documents reject closing-hash ATX duplicate sections' $result $duplicateHeadingMessages
+
+    $package = New-ValidatorSandbox 'duplicate-setext-h2'
+    $readmePath = Join-Path (Join-Path $package $extensionRelative) 'README.md'
+    $readme = Get-Content -Raw -Encoding UTF8 -LiteralPath $readmePath
+    $fixture = @(
+      'Marketing Skills',
+      '----------------',
+      'duplicate: true',
+      '',
+      'Agent Skills CLI',
+      '----------------',
+      'duplicate: true'
+    ) -join [Environment]::NewLine
+    Write-Utf8File $readmePath ($readme + [Environment]::NewLine + $fixture + [Environment]::NewLine)
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Rejected 'source documents reject Setext H2 duplicate sections' $result $duplicateHeadingMessages
+
+    $package = New-ValidatorSandbox 'duplicate-setext-h1'
+    $readmePath = Join-Path (Join-Path $package $extensionRelative) 'README.md'
+    $readme = Get-Content -Raw -Encoding UTF8 -LiteralPath $readmePath
+    $fixture = @(
+      'Marketing Skills',
+      '================',
+      'duplicate: true',
+      '',
+      'Agent Skills CLI',
+      '================',
+      'duplicate: true'
+    ) -join [Environment]::NewLine
+    Write-Utf8File $readmePath ($readme + [Environment]::NewLine + $fixture + [Environment]::NewLine)
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Rejected 'source documents reject Setext H1 duplicate sections' $result $duplicateHeadingMessages
+
+    $package = New-ValidatorSandbox 'duplicate-normalized-atx-spacing'
+    $readmePath = Join-Path (Join-Path $package $extensionRelative) 'README.md'
+    $readme = Get-Content -Raw -Encoding UTF8 -LiteralPath $readmePath
+    $fixture = @(
+      '   ##  Marketing   Skills  ###',
+      'duplicate: true',
+      '',
+      "  ##`tAgent`tSkills CLI`t##",
+      'duplicate: true'
+    ) -join [Environment]::NewLine
+    Write-Utf8File $readmePath ($readme + [Environment]::NewLine + $fixture + [Environment]::NewLine)
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Rejected 'source documents reject whitespace-normalized ATX duplicates' $result $duplicateHeadingMessages
+
+    $package = New-ValidatorSandbox 'duplicate-multiline-setext'
+    $readmePath = Join-Path (Join-Path $package $extensionRelative) 'README.md'
+    $readme = Get-Content -Raw -Encoding UTF8 -LiteralPath $readmePath
+    $fixture = @(
+      'Marketing',
+      'Skills',
+      '----------------',
+      'duplicate: true',
+      '',
+      'Agent Skills',
+      'CLI',
+      '----------------',
+      'duplicate: true'
+    ) -join [Environment]::NewLine
+    Write-Utf8File $readmePath ($readme + [Environment]::NewLine + $fixture + [Environment]::NewLine)
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Rejected 'source documents reject multiline Setext duplicates' $result $duplicateHeadingMessages
+
+    $package = New-ValidatorSandbox 'nested-structured-records'
+    $readmePath = Join-Path (Join-Path $package $extensionRelative) 'README.md'
+    $readme = Get-Content -Raw -Encoding UTF8 -LiteralPath $readmePath
+    foreach ($heading in @('### Marketing Skills', '### Agent Skills CLI')) {
+      $headingIndex = $readme.IndexOf($heading, [System.StringComparison]::Ordinal)
+      if ($headingIndex -lt 0 -or $readme.IndexOf($heading, $headingIndex + $heading.Length, [System.StringComparison]::Ordinal) -ge 0) {
+        throw "Expected exactly one canonical heading fixture: $heading"
+      }
+      $insertAt = $headingIndex + $heading.Length
+      $readme = $readme.Substring(0, $insertAt) + [Environment]::NewLine + [Environment]::NewLine + '#### Source Record' + $readme.Substring($insertAt)
+    }
+    Write-Utf8File $readmePath $readme
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Accepted 'structured records remain inside nested subsections' $result 'MARKETING_PACK_OK mode=repository files=2 skills=5'
+
+    $package = New-ValidatorSandbox 'fenced-heading-text'
+    $readmePath = Join-Path (Join-Path $package $extensionRelative) 'README.md'
+    $readme = Get-Content -Raw -Encoding UTF8 -LiteralPath $readmePath
+    $fixture = @(
+      '```markdown',
+      '## Marketing Skills',
+      'duplicate: true',
+      '',
+      '## Agent Skills CLI',
+      'duplicate: true',
+      '',
+      'Marketing Skills',
+      '----------------',
+      'Agent Skills CLI',
+      '================',
+      '```'
+    ) -join [Environment]::NewLine
+    Write-Utf8File $readmePath ($readme + [Environment]::NewLine + $fixture + [Environment]::NewLine)
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Accepted 'source documents ignore heading text inside fenced code' $result 'MARKETING_PACK_OK mode=repository files=2 skills=5'
+
+    $tick = [string][char]0x60
+    $backtickFence = $tick + $tick + $tick
+
+    $package = New-ValidatorSandbox 'list-contained-fenced-heading-text'
+    $readmePath = Join-Path (Join-Path $package $extensionRelative) 'README.md'
+    $readme = Get-Content -Raw -Encoding UTF8 -LiteralPath $readmePath
+    $fixture = @(
+      ("- {0}markdown" -f $backtickFence),
+      '  ## Marketing Skills',
+      '  Marketing Skills',
+      '  ----------------',
+      '  ## Agent Skills CLI ##',
+      '  Agent Skills CLI',
+      '  ================',
+      ("  {0}" -f $backtickFence),
+      '',
+      '1. ~~~~markdown',
+      '   ## Marketing Skills',
+      '   Marketing Skills',
+      '   ----------------',
+      '   ## Agent Skills CLI ##',
+      '   Agent Skills CLI',
+      '   ================',
+      '   ~~~~'
+    ) -join [Environment]::NewLine
+    Write-Utf8File $readmePath ($readme + [Environment]::NewLine + $fixture + [Environment]::NewLine)
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Accepted 'source documents ignore headings inside list-contained fenced code' $result 'MARKETING_PACK_OK mode=repository files=2 skills=5'
+
+    $package = New-ValidatorSandbox 'list-contained-fence-close-recovery'
+    $readmePath = Join-Path (Join-Path $package $extensionRelative) 'README.md'
+    $readme = Get-Content -Raw -Encoding UTF8 -LiteralPath $readmePath
+    $fixture = @(
+      ("- {0}text" -f $backtickFence),
+      '  harmless',
+      ("  {0}" -f $backtickFence),
+      '',
+      '1. ~~~~text',
+      '   harmless',
+      '   ~~~~',
+      '',
+      ' ## Marketing Skills',
+      'duplicate: true',
+      '',
+      'Agent Skills CLI',
+      '----------------',
+      'duplicate: true'
+    ) -join [Environment]::NewLine
+    Write-Utf8File $readmePath ($readme + [Environment]::NewLine + $fixture + [Environment]::NewLine)
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Rejected 'source documents resume heading scan after list-contained fences' $result $duplicateHeadingMessages
+
     $package = New-ValidatorSandbox 'extension-junction'
     $extensionPath = Join-Path $package $extensionRelative
     $extensionTarget = Join-Path (Split-Path -Parent $package) 'extension-target'

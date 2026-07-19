@@ -158,6 +158,125 @@ function Read-Utf8Document {
   }
 }
 
+function Get-MarkdownHeadings {
+  param([string]$Content)
+
+  if ($null -eq $Content) {
+    return @()
+  }
+
+  $headings = @()
+  $lines = $Content.Split([char]0x0A)
+  $lineStart = 0
+  $fenceCharacter = $null
+  $fenceLength = 0
+  $fenceIndentMinimum = 0
+  $fenceIndentMaximum = 3
+  $paragraphLines = @()
+
+  for ($index = 0; $index -lt $lines.Count; $index++) {
+    $line = [string]$lines[$index]
+    $lineEnd = $lineStart + $line.Length
+    if ($index -lt ($lines.Count - 1)) {
+      $nextLineStart = $lineEnd + 1
+    } else {
+      $nextLineStart = $lineEnd
+    }
+
+    if ($null -ne $fenceCharacter) {
+      $closingPattern = '^[ ]{' + $fenceIndentMinimum + ',' + $fenceIndentMaximum + '}' + [regex]::Escape($fenceCharacter) + '{' + $fenceLength + ',}[ \t]*$'
+      if ([regex]::IsMatch($line, $closingPattern)) {
+        $fenceCharacter = $null
+        $fenceLength = 0
+        $fenceIndentMinimum = 0
+        $fenceIndentMaximum = 3
+      }
+      $paragraphLines = @()
+      $lineStart = $nextLineStart
+      continue
+    }
+
+    $fenceMatch = [regex]::Match($line, '^(?<leading> {0,3})(?:(?<list>[-+*]|\d{1,9}[.)])(?<padding> {1,4}))?(?<marker>\x60{3,}|~{3,})(?<info>.*)$')
+    if ($fenceMatch.Success) {
+      $marker = $fenceMatch.Groups['marker'].Value
+      $candidateCharacter = $marker.Substring(0, 1)
+      $info = $fenceMatch.Groups['info'].Value
+      if ($candidateCharacter -cne ([string][char]0x60) -or $info.IndexOf([char]0x60) -lt 0) {
+        $fenceCharacter = $candidateCharacter
+        $fenceLength = $marker.Length
+        if ($fenceMatch.Groups['list'].Success) {
+          $fenceIndentMinimum = $fenceMatch.Groups['leading'].Value.Length + $fenceMatch.Groups['list'].Value.Length + $fenceMatch.Groups['padding'].Value.Length
+          $fenceIndentMaximum = $fenceIndentMinimum + 3
+        } else {
+          $fenceIndentMinimum = 0
+          $fenceIndentMaximum = 3
+        }
+        $paragraphLines = @()
+        $lineStart = $nextLineStart
+        continue
+      }
+    }
+
+    $atxMatch = [regex]::Match($line, '^[ ]{0,3}(?<marks>#{1,6})(?:[ \t]+(?<text>.*)|[ \t]*)$')
+    if ($atxMatch.Success) {
+      $headingText = $atxMatch.Groups['text'].Value
+      $headingText = [regex]::Replace($headingText, '[ \t]+#+[ \t]*$', '')
+      $headingText = [regex]::Replace($headingText, '^[ \t]+|[ \t]+$', '')
+      $headingText = [regex]::Replace($headingText, '[ \t]+', ' ')
+      $headings += [pscustomobject]@{
+        Level = $atxMatch.Groups['marks'].Value.Length
+        Text = $headingText
+        Start = $lineStart
+        End = $nextLineStart
+      }
+      $paragraphLines = @()
+      $lineStart = $nextLineStart
+      continue
+    }
+
+    $setextMatch = [regex]::Match($line, '^[ ]{0,3}(?<marker>=+|-+)[ \t]*$')
+    if ($setextMatch.Success) {
+      if ($paragraphLines.Count -gt 0) {
+        $titleParts = @()
+        foreach ($paragraphLine in $paragraphLines) {
+          $titleMatch = [regex]::Match([string]$paragraphLine.Text, '^[ ]{0,3}(?<text>.*?)[ \t]*$')
+          if ($titleMatch.Success -and -not [string]::IsNullOrWhiteSpace($titleMatch.Groups['text'].Value)) {
+            $titlePart = [regex]::Replace($titleMatch.Groups['text'].Value, '^[ \t]+|[ \t]+$', '')
+            $titleParts += [regex]::Replace($titlePart, '[ \t]+', ' ')
+          }
+        }
+        $headingText = $titleParts -join ' '
+        if ($setextMatch.Groups['marker'].Value[0] -ceq [char]0x3D) {
+          $headingLevel = 1
+        } else {
+          $headingLevel = 2
+        }
+        $headings += [pscustomobject]@{
+          Level = $headingLevel
+          Text = $headingText
+          Start = [int]$paragraphLines[0].Start
+          End = $nextLineStart
+        }
+      }
+      $paragraphLines = @()
+      $lineStart = $nextLineStart
+      continue
+    }
+
+    if ([string]::IsNullOrWhiteSpace($line) -or [regex]::IsMatch($line, '^(?: {4}|\t)')) {
+      $paragraphLines = @()
+    } else {
+      $paragraphLines += [pscustomobject]@{
+        Text = $line
+        Start = $lineStart
+      }
+    }
+    $lineStart = $nextLineStart
+  }
+
+  return $headings
+}
+
 function Get-MarkdownSectionBody {
   param(
     [string]$Content,
@@ -169,8 +288,8 @@ function Get-MarkdownSectionBody {
     return $null
   }
 
-  $pattern = '(?ms)^#{2,6}[ \t]+' + [regex]::Escape($Heading) + '[ \t]*\r?\n(?<body>.*?)(?=^#{1,6}[ \t]+|\z)'
-  $matches = [regex]::Matches($Content, $pattern)
+  $headings = @(Get-MarkdownHeadings -Content $Content)
+  $matches = @($headings | Where-Object { $_.Text -ceq $Heading })
   if ($matches.Count -eq 0) {
     Add-Issue "Missing structured source section in ${Label}: $Heading"
     return $null
@@ -180,7 +299,17 @@ function Get-MarkdownSectionBody {
     return $null
   }
 
-  return $matches[0].Groups['body'].Value
+  $selected = $matches[0]
+  $bodyEnd = $Content.Length
+  foreach ($candidate in $headings) {
+    if ([int]$candidate.Start -gt [int]$selected.Start -and [int]$candidate.Level -le [int]$selected.Level) {
+      $bodyEnd = [int]$candidate.Start
+      break
+    }
+  }
+
+  $bodyStart = [int]$selected.End
+  return $Content.Substring($bodyStart, $bodyEnd - $bodyStart)
 }
 
 function Test-ContractPattern {
