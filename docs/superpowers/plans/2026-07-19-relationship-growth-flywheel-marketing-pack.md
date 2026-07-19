@@ -166,7 +166,6 @@ Write-Output 'BRANDING_OK rules=6 licenses=identical'
 Run:
 
 ```powershell
-$cleanTestVault = (Resolve-Path '.\clean-test-vault').Path
 powershell -ExecutionPolicy Bypass -File tests/Test-BrandingAndProvenance.ps1
 ```
 
@@ -1024,6 +1023,7 @@ Add a `marketing_skills_growth_pack` object to `tested-environment.json` contain
 - [ ] **Step 7: Run the full automated suite in the clean environment**
 
 ```powershell
+$cleanTestVault = (Resolve-Path '.\clean-test-vault').Path
 powershell -ExecutionPolicy Bypass -File tests/Test-BrandingAndProvenance.ps1
 powershell -ExecutionPolicy Bypass -File tests/Test-Task2Validators.ps1
 powershell -ExecutionPolicy Bypass -File tests/Test-MarketingPackValidator.ps1
