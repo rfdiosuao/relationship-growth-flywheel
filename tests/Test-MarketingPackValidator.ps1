@@ -965,6 +965,27 @@ try {
         Expected = 'Overlay template must keep external_action none'
       },
       [pscustomobject]@{
+        Sandbox = 'overlay-danger-action-closing-paren-compound'
+        Name = 'overlay rejects closing-paren external action compound'
+        Relative = $expectedOverlayPaths[3]
+        Text = 'external_action: none)publish'
+        Expected = 'Overlay template must keep external_action none'
+      },
+      [pscustomobject]@{
+        Sandbox = 'overlay-danger-action-quote-compound'
+        Name = 'overlay rejects quote external action compound'
+        Relative = $expectedOverlayPaths[3]
+        Text = 'external_action: none"publish'
+        Expected = 'Overlay template must keep external_action none'
+      },
+      [pscustomobject]@{
+        Sandbox = 'overlay-danger-approval-bracket-compound'
+        Name = 'overlay rejects bracket user approval compound'
+        Relative = $expectedOverlayPaths[0]
+        Text = 'user_approved: false]true'
+        Expected = 'Overlay template must keep user_approved false'
+      },
+      [pscustomobject]@{
         Sandbox = 'overlay-danger-action-array'
         Name = 'overlay rejects array external action'
         Relative = $expectedOverlayPaths[4]
@@ -1026,6 +1047,34 @@ try {
         Relative = $expectedOverlayPaths[3]
         Text = '_external_action_: publish'
         Expected = 'Overlay template must keep external_action none'
+      },
+      [pscustomobject]@{
+        Sandbox = 'overlay-danger-multicell-link-key'
+        Name = 'overlay binds linked user approval to its own unsafe table cell'
+        Relative = $expectedOverlayPaths[2]
+        Text = '| [user_approved](https://example.invalid/a_(b)): true | [status]: false |'
+        Expected = 'Overlay template must keep user_approved false'
+      },
+      [pscustomobject]@{
+        Sandbox = 'overlay-danger-reference-link-label-key'
+        Name = 'overlay rejects reference-link user approval label assignment'
+        Relative = $expectedOverlayPaths[0]
+        Text = '[user_approved][approval]: true'
+        Expected = 'Overlay template must keep user_approved false'
+      },
+      [pscustomobject]@{
+        Sandbox = 'overlay-danger-adjacent-table-value'
+        Name = 'overlay rejects unsafe adjacent user approval table value'
+        Relative = $expectedOverlayPaths[2]
+        Text = '| user_approved | true |'
+        Expected = 'Overlay template must keep user_approved false'
+      },
+      [pscustomobject]@{
+        Sandbox = 'overlay-danger-unmatched-backtick-table-value'
+        Name = 'overlay rejects unsafe adjacent table value after unmatched backtick'
+        Relative = $expectedOverlayPaths[0]
+        Text = ('| note ' + ([string][char]0x60) + 'oops | user_approved | true |')
+        Expected = 'Overlay template must keep user_approved false'
       }
     )
     foreach ($fixture in $dangerousPositionFixtures) {
@@ -1044,6 +1093,61 @@ try {
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
     Assert-Accepted 'overlay safety scan ignores ordinary wrapped-key prose' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
 
+    $safeAssignmentControls = @(
+      [pscustomobject]@{
+        Sandbox = 'overlay-safe-reverse-multicell-link-key'
+        Name = 'overlay binds linked user approval only to its own safe table cell'
+        Text = '| [status]: true | [user_approved](https://example.invalid/a_(b)): false |'
+      },
+      [pscustomobject]@{
+        Sandbox = 'overlay-safe-balanced-url-protected-token'
+        Name = 'overlay ignores protected token in balanced link destination'
+        Text = '[status](https://example.invalid/a_(user_approved)): true'
+      },
+      [pscustomobject]@{
+        Sandbox = 'overlay-safe-escaped-url-protected-token'
+        Name = 'overlay ignores protected token in escaped link destination'
+        Text = '[status](https://example.invalid/a_\)/external_action): true'
+      },
+      [pscustomobject]@{
+        Sandbox = 'overlay-safe-reference-identifier-protected-token'
+        Name = 'overlay ignores protected token in reference identifier'
+        Text = '[status][user_approved]: true'
+      },
+      [pscustomobject]@{
+        Sandbox = 'overlay-safe-reference-definition-protected-token'
+        Name = 'overlay ignores protected reference-definition label'
+        Text = '[user_approved]: https://example.invalid/status'
+      },
+      [pscustomobject]@{
+        Sandbox = 'overlay-safe-adjacent-table-value'
+        Name = 'overlay accepts safe adjacent user approval table value'
+        Text = '| user_approved | false |'
+      },
+      [pscustomobject]@{
+        Sandbox = 'overlay-safe-quoted-title-closing-parenthesis'
+        Name = 'overlay ignores protected assignment text in quoted link title'
+        Text = '[status](https://example.invalid/path "hidden ) user_approved: true")'
+      },
+      [pscustomobject]@{
+        Sandbox = 'overlay-safe-ordinary-pipe-prose'
+        Name = 'overlay ignores adjacent-cell shape in ordinary pipe prose'
+        Text = 'Choose A | user_approved | true'
+      },
+      [pscustomobject]@{
+        Sandbox = 'overlay-safe-comment-punctuation'
+        Name = 'overlay accepts safe comment assignment with sentence punctuation'
+        Text = '<!-- user_approved: false. -->'
+      }
+    )
+    foreach ($fixture in $safeAssignmentControls) {
+      $package = New-ValidatorSandbox $fixture.Sandbox
+      Set-ExpectedOverlayManifest -Package $package
+      Append-OverlayText -Package $package -RelativePath $expectedOverlayPaths[0] -Text $fixture.Text
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Accepted $fixture.Name $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
+    }
+
     $package = New-ValidatorSandbox 'overlay-readme-fence-literal-comment-opener'
     Set-ExpectedOverlayManifest -Package $package
     $overlayReadmeRelative = $expectedOverlayPaths[0]
@@ -1051,6 +1155,15 @@ try {
     Insert-AfterOverlayFrontmatter -Package $package -RelativePath $overlayReadmeRelative -Text $literalCommentFence
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
     Assert-Accepted 'overlay visible text ignores literal comment opener inside fence' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
+
+    $package = New-ValidatorSandbox 'overlay-readme-indented-code-literal-comment-opener'
+    Set-ExpectedOverlayManifest -Package $package
+    $overlayReadmeRelative = $expectedOverlayPaths[0]
+    Replace-OverlayText -Package $package -RelativePath $overlayReadmeRelative -OldText '.agents/product-marketing.md' -NewText '.agents/context.md'
+    $indentedLiteralComment = '## Fixture boundary' + [Environment]::NewLine + '    <!--' + [Environment]::NewLine + '    hidden fixture' + [Environment]::NewLine + '.agents/product-marketing.md authoritative context'
+    Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text $indentedLiteralComment
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Accepted 'overlay visible text ignores literal comment opener inside indented code' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
 
     $indentedCodeFixtures = @(
       [pscustomobject]@{
@@ -1090,6 +1203,24 @@ try {
         Expected = 'Growth loop missing plan contract: check_cadence:'
       },
       [pscustomobject]@{
+        Sandbox = 'overlay-loop-list-tab-indented-plan-decoy'
+        Name = 'overlay loop ignores tab-equivalent list-relative indented plan decoy'
+        Relative = $expectedOverlayPaths[4]
+        OldText = 'check_cadence:'
+        NewText = 'removed_cadence:'
+        Text = ('- fixture' + [Environment]::NewLine + [Environment]::NewLine + '  ' + ([string][char]0x09) + '  check_cadence:')
+        Expected = 'Growth loop missing plan contract: check_cadence:'
+      },
+      [pscustomobject]@{
+        Sandbox = 'overlay-loop-list-shaped-indented-plan-decoy'
+        Name = 'overlay loop ignores list-shaped list-relative indented plan decoy'
+        Relative = $expectedOverlayPaths[4]
+        OldText = 'check_cadence:'
+        NewText = 'removed_cadence:'
+        Text = ('- fixture' + [Environment]::NewLine + [Environment]::NewLine + '      - check_cadence:')
+        Expected = 'Growth loop missing plan contract: check_cadence:'
+      },
+      [pscustomobject]@{
         Sandbox = 'overlay-draft-tab-naming-decoy'
         Name = 'overlay draft README ignores tab-indented naming decoy'
         Relative = $expectedOverlayPaths[5]
@@ -1108,6 +1239,80 @@ try {
       Assert-Rejected $fixture.Name $result @($fixture.Expected)
     }
 
+    $blockBoundaryIndentedFixtures = @(
+      [pscustomobject]@{
+        Sandbox = 'overlay-readme-heading-indented-authority-decoy'
+        Name = 'overlay README ignores indented authority decoy after heading'
+        Relative = $expectedOverlayPaths[0]
+        OldText = '.agents/product-marketing.md'
+        NewText = '.agents/context.md'
+        Text = ('## Fixture boundary' + [Environment]::NewLine + '    .agents/product-marketing.md authoritative context')
+        Expected = 'Overlay README missing contract: authoritative context'
+      },
+      [pscustomobject]@{
+        Sandbox = 'overlay-loop-heading-indented-plan-decoy'
+        Name = 'overlay loop ignores indented plan decoy after heading'
+        Relative = $expectedOverlayPaths[4]
+        OldText = 'check_cadence:'
+        NewText = 'removed_cadence:'
+        Text = ('## Fixture boundary' + [Environment]::NewLine + '    check_cadence:')
+        Expected = 'Growth loop missing plan contract: check_cadence:'
+      },
+      [pscustomobject]@{
+        Sandbox = 'overlay-draft-heading-indented-naming-decoy'
+        Name = 'overlay draft README ignores indented naming decoy after heading'
+        Relative = $expectedOverlayPaths[5]
+        OldText = $draftNamingToken
+        NewText = 'C999-file.md'
+        Text = ('## Fixture boundary' + [Environment]::NewLine + '    ' + $draftNamingToken)
+        Expected = 'Overlay draft README missing naming contract'
+      },
+      [pscustomobject]@{
+        Sandbox = 'overlay-readme-closed-fence-indented-authority-decoy'
+        Name = 'overlay README ignores indented authority decoy after closed fence'
+        Relative = $expectedOverlayPaths[0]
+        OldText = '.agents/product-marketing.md'
+        NewText = '.agents/context.md'
+        Text = ($codeFence + 'text' + [Environment]::NewLine + 'hidden fixture' + [Environment]::NewLine + $codeFence + [Environment]::NewLine + '    .agents/product-marketing.md authoritative context')
+        Expected = 'Overlay README missing contract: authoritative context'
+      },
+      [pscustomobject]@{
+        Sandbox = 'overlay-readme-new-quote-indented-authority-decoy'
+        Name = 'overlay README ignores indented authority decoy in newly entered quote'
+        Relative = $expectedOverlayPaths[0]
+        OldText = '.agents/product-marketing.md'
+        NewText = '.agents/context.md'
+        Text = ('fixture paragraph' + [Environment]::NewLine + '>     .agents/product-marketing.md authoritative context')
+        Expected = 'Overlay README missing contract: authoritative context'
+      },
+      [pscustomobject]@{
+        Sandbox = 'overlay-readme-heading-list-shaped-indented-authority-decoy'
+        Name = 'overlay README ignores list-shaped indented authority decoy after heading'
+        Relative = $expectedOverlayPaths[0]
+        OldText = '.agents/product-marketing.md'
+        NewText = '.agents/context.md'
+        Text = ('## Fixture boundary' + [Environment]::NewLine + '    - .agents/product-marketing.md authoritative context')
+        Expected = 'Overlay README missing contract: authoritative context'
+      },
+      [pscustomobject]@{
+        Sandbox = 'overlay-readme-new-quote-list-shaped-indented-authority-decoy'
+        Name = 'overlay README ignores list-shaped indented authority decoy in newly entered quote'
+        Relative = $expectedOverlayPaths[0]
+        OldText = '.agents/product-marketing.md'
+        NewText = '.agents/context.md'
+        Text = ('fixture paragraph' + [Environment]::NewLine + '>     - .agents/product-marketing.md authoritative context')
+        Expected = 'Overlay README missing contract: authoritative context'
+      }
+    )
+    foreach ($fixture in $blockBoundaryIndentedFixtures) {
+      $package = New-ValidatorSandbox $fixture.Sandbox
+      Set-ExpectedOverlayManifest -Package $package
+      Replace-OverlayText -Package $package -RelativePath $fixture.Relative -OldText $fixture.OldText -NewText $fixture.NewText
+      Append-OverlayText -Package $package -RelativePath $fixture.Relative -Text $fixture.Text
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected $fixture.Name $result @($fixture.Expected)
+    }
+
     $package = New-ValidatorSandbox 'overlay-readme-visible-list-continuation'
     Set-ExpectedOverlayManifest -Package $package
     $overlayReadmeRelative = $expectedOverlayPaths[0]
@@ -1116,6 +1321,15 @@ try {
     Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text $visibleListContinuation
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
     Assert-Accepted 'overlay visible text keeps legal list continuation prose' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
+
+    $package = New-ValidatorSandbox 'overlay-readme-visible-paragraph-continuation'
+    Set-ExpectedOverlayManifest -Package $package
+    $overlayReadmeRelative = $expectedOverlayPaths[0]
+    Replace-OverlayText -Package $package -RelativePath $overlayReadmeRelative -OldText '.agents/product-marketing.md' -NewText '.agents/context.md'
+    $visibleParagraphContinuation = 'fixture paragraph' + [Environment]::NewLine + '    .agents/product-marketing.md authoritative context'
+    Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text $visibleParagraphContinuation
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Accepted 'overlay visible text keeps paragraph continuation prose' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
 
     $blockquoteIndentedCodeFixtures = @(
       [pscustomobject]@{
@@ -1128,12 +1342,12 @@ try {
         Expected = 'Overlay README missing contract: authoritative context'
       },
       [pscustomobject]@{
-        Sandbox = 'overlay-loop-blockquote-tab-plan-decoy'
-        Name = 'overlay loop ignores blockquote tab-indented plan decoy'
+        Sandbox = 'overlay-loop-blockquote-tab-equivalent-plan-decoy'
+        Name = 'overlay loop ignores tab-equivalent blockquote indented plan decoy'
         Relative = $expectedOverlayPaths[4]
         OldText = 'check_cadence:'
         NewText = 'removed_cadence:'
-        Text = ('>' + [Environment]::NewLine + '> ' + ([string][char]0x09) + 'check_cadence:')
+        Text = ('>' + [Environment]::NewLine + '>    ' + ([string][char]0x09) + 'check_cadence:')
         Expected = 'Growth loop missing plan contract: check_cadence:'
       },
       [pscustomobject]@{
@@ -1154,6 +1368,14 @@ try {
       $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
       Assert-Rejected $fixture.Name $result @($fixture.Expected)
     }
+
+    $package = New-ValidatorSandbox 'overlay-loop-blockquote-space-tab-visible-prose'
+    Set-ExpectedOverlayManifest -Package $package
+    $loopRelative = $expectedOverlayPaths[4]
+    Replace-OverlayText -Package $package -RelativePath $loopRelative -OldText 'check_cadence:' -NewText 'removed_cadence:'
+    Append-OverlayText -Package $package -RelativePath $loopRelative -Text ('> ' + ([string][char]0x09) + 'check_cadence:')
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Accepted 'overlay keeps blockquote space-plus-tab prose visible' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
 
     $package = New-ValidatorSandbox 'overlay-readme-blockquote-code-outdent'
     Set-ExpectedOverlayManifest -Package $package
@@ -1189,6 +1411,81 @@ try {
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
     Assert-Rejected 'overlay README ignores blockquote fenced authority decoy' $result @('Overlay README missing contract: authoritative context')
 
+    $package = New-ValidatorSandbox 'overlay-readme-deeper-quote-cannot-close-fence'
+    Set-ExpectedOverlayManifest -Package $package
+    $overlayReadmeRelative = $expectedOverlayPaths[0]
+    Replace-OverlayText -Package $package -RelativePath $overlayReadmeRelative -OldText '.agents/product-marketing.md' -NewText '.agents/context.md'
+    $quotedFence = '> ' + $codeFence
+    $deeperQuotedFence = '>> ' + $codeFence
+    $deeperCloseDecoy = $quotedFence + 'text' + [Environment]::NewLine + '> hidden fixture' + [Environment]::NewLine + $deeperQuotedFence + [Environment]::NewLine + '> .agents/product-marketing.md authoritative context'
+    Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text $deeperCloseDecoy
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Rejected 'overlay deeper quote marker cannot close outer quoted fence' $result @('Overlay README missing contract: authoritative context')
+
+    $package = New-ValidatorSandbox 'overlay-readme-exact-quote-close-outdent'
+    Set-ExpectedOverlayManifest -Package $package
+    $overlayReadmeRelative = $expectedOverlayPaths[0]
+    Replace-OverlayText -Package $package -RelativePath $overlayReadmeRelative -OldText '.agents/product-marketing.md' -NewText '.agents/context.md'
+    $quotedFence = '> ' + $codeFence
+    $exactCloseControl = $quotedFence + 'text' + [Environment]::NewLine + '> hidden fixture' + [Environment]::NewLine + $quotedFence + [Environment]::NewLine + '.agents/product-marketing.md authoritative context'
+    Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text $exactCloseControl
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Accepted 'overlay exact quote-depth fence close resumes visible outdent' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
+
+    $package = New-ValidatorSandbox 'overlay-readme-reference-definition-authority-decoy'
+    Set-ExpectedOverlayManifest -Package $package
+    $overlayReadmeRelative = $expectedOverlayPaths[0]
+    Replace-OverlayText -Package $package -RelativePath $overlayReadmeRelative -OldText '.agents/product-marketing.md' -NewText '.agents/context.md'
+    Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text ('[fixture]: https://example.invalid/.agents/product-marketing.md "authoritative context"')
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Rejected 'overlay README ignores unused reference-definition authority decoy' $result @('Overlay README missing contract: authoritative context')
+
+    $referenceDefinitionContainerDecoys = @(
+      [pscustomobject]@{
+        Sandbox = 'overlay-readme-list-reference-definition-authority-decoy'
+        Name = 'overlay README ignores list-contained reference-definition authority decoy'
+        Text = '- [fixture]: https://example.invalid/.agents/product-marketing.md "authoritative context"'
+      },
+      [pscustomobject]@{
+        Sandbox = 'overlay-readme-escaped-reference-definition-authority-decoy'
+        Name = 'overlay README ignores escaped-label reference-definition authority decoy'
+        Text = '[fi\]xture]: https://example.invalid/.agents/product-marketing.md "authoritative context"'
+      }
+    )
+    foreach ($fixture in $referenceDefinitionContainerDecoys) {
+      $package = New-ValidatorSandbox $fixture.Sandbox
+      Set-ExpectedOverlayManifest -Package $package
+      $overlayReadmeRelative = $expectedOverlayPaths[0]
+      Replace-OverlayText -Package $package -RelativePath $overlayReadmeRelative -OldText '.agents/product-marketing.md' -NewText '.agents/context.md'
+      Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text $fixture.Text
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected $fixture.Name $result @('Overlay README missing contract: authoritative context')
+    }
+
+    $package = New-ValidatorSandbox 'overlay-readme-inline-link-destination-authority-decoy'
+    Set-ExpectedOverlayManifest -Package $package
+    $overlayReadmeRelative = $expectedOverlayPaths[0]
+    Replace-OverlayText -Package $package -RelativePath $overlayReadmeRelative -OldText '.agents/product-marketing.md' -NewText '.agents/context.md'
+    Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text ('[fixture](https://example.invalid/.agents/product-marketing.md "authoritative context")')
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Rejected 'overlay README ignores inline-link destination and title authority decoy' $result @('Overlay README missing contract: authoritative context')
+
+    $package = New-ValidatorSandbox 'overlay-readme-quoted-title-parenthesis-authority-decoy'
+    Set-ExpectedOverlayManifest -Package $package
+    $overlayReadmeRelative = $expectedOverlayPaths[0]
+    Replace-OverlayText -Package $package -RelativePath $overlayReadmeRelative -OldText '.agents/product-marketing.md' -NewText '.agents/context.md'
+    Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text ('[fixture](https://example.invalid/path "hidden ) .agents/product-marketing.md authoritative context")')
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Rejected 'overlay README ignores closing parenthesis inside quoted link title' $result @('Overlay README missing contract: authoritative context')
+
+    $package = New-ValidatorSandbox 'overlay-readme-visible-link-label-authority'
+    Set-ExpectedOverlayManifest -Package $package
+    $overlayReadmeRelative = $expectedOverlayPaths[0]
+    Replace-OverlayText -Package $package -RelativePath $overlayReadmeRelative -OldText '.agents/product-marketing.md' -NewText '.agents/context.md'
+    Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text ('[.agents/product-marketing.md authoritative context](https://example.invalid/fixture "hidden title")')
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Accepted 'overlay README accepts authority contract in visible link label' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
+
     $package = New-ValidatorSandbox 'overlay-readme-comment-mirror-decoy'
     Set-ExpectedOverlayManifest -Package $package
     $overlayReadmeRelative = $expectedOverlayPaths[0]
@@ -1221,6 +1518,28 @@ try {
     Replace-OverlayText -Package $package -RelativePath $loopRelative -OldText ('## ' + $loopInputHeading) -NewText $commentedHeading
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
     Assert-Rejected 'overlay loop ignores HTML-comment heading decoy' $result @('Missing overlay heading')
+
+    $structuralHeadingDecoys = @(
+      [pscustomobject]@{
+        Sandbox = 'overlay-loop-inline-code-heading-decoy'
+        Name = 'overlay loop rejects inline-code ATX heading decoy'
+        Text = (([string][char]0x60) + '## ' + $loopInputHeading + ([string][char]0x60))
+      },
+      [pscustomobject]@{
+        Sandbox = 'overlay-loop-link-label-heading-decoy'
+        Name = 'overlay loop rejects link-label ATX heading decoy'
+        Text = ('[## ' + $loopInputHeading + '](https://example.invalid/fixture)')
+      }
+    )
+    foreach ($fixture in $structuralHeadingDecoys) {
+      $package = New-ValidatorSandbox $fixture.Sandbox
+      Set-ExpectedOverlayManifest -Package $package
+      $loopRelative = $expectedOverlayPaths[4]
+      Replace-OverlayText -Package $package -RelativePath $loopRelative -OldText ('## ' + $loopInputHeading) -NewText '## Removed input scope'
+      Append-OverlayText -Package $package -RelativePath $loopRelative -Text $fixture.Text
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected $fixture.Name $result @('Missing overlay heading')
+    }
 
     $package = New-ValidatorSandbox 'overlay-draft-fenced-naming-decoy'
     Set-ExpectedOverlayManifest -Package $package

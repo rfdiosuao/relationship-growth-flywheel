@@ -29,5 +29,7 @@ external_action: none
 
 ## 人工门
 
-- 草稿默认保持 `user_approved: false`、`external_action: none`。
+- 草稿默认保持以下值：
+- `user_approved: false`
+- `external_action: none`
 - 发送、发布、花费、联系、介绍、报价或撮合前，必须由人审阅具体草稿并明确批准具体动作。

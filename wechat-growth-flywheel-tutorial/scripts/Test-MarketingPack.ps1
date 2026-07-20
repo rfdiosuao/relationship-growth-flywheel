@@ -344,6 +344,410 @@ function Test-OverlayFrontmatterField {
   }
 }
 
+function Test-AsciiIdentifierCharacter {
+  param([char]$Character)
+
+  $code = [int]$Character
+  return (($code -ge 0x30 -and $code -le 0x39) -or ($code -ge 0x41 -and $code -le 0x5A) -or ($code -ge 0x61 -and $code -le 0x7A) -or $code -eq 0x5F)
+}
+
+function Get-MarkdownCharacterRunLength {
+  param(
+    [string]$Text,
+    [int]$Start,
+    [char]$Character
+  )
+
+  $length = 0
+  while ($Start + $length -lt $Text.Length -and $Text[$Start + $length] -ceq $Character) {
+    $length++
+  }
+  return $length
+}
+
+function Find-MarkdownClosingBracket {
+  param(
+    [string]$Text,
+    [int]$OpenIndex
+  )
+
+  $depth = 0
+  for ($index = $OpenIndex; $index -lt $Text.Length; $index++) {
+    $character = $Text[$index]
+    if ($character -ceq [char]0x5C -and $index + 1 -lt $Text.Length) {
+      $index++
+      continue
+    }
+    if ($character -ceq [char]0x5B) {
+      $depth++
+      continue
+    }
+    if ($character -ceq [char]0x5D) {
+      $depth--
+      if ($depth -eq 0) {
+        return $index
+      }
+    }
+  }
+  return -1
+}
+
+function Find-MarkdownClosingParenthesis {
+  param(
+    [string]$Text,
+    [int]$OpenIndex
+  )
+
+  $depth = 0
+  $quoteCharacter = [char]0x00
+  for ($index = $OpenIndex; $index -lt $Text.Length; $index++) {
+    $character = $Text[$index]
+    if ($character -ceq [char]0x5C -and $index + 1 -lt $Text.Length) {
+      $index++
+      continue
+    }
+    if ($quoteCharacter -cne [char]0x00) {
+      if ($character -ceq $quoteCharacter) {
+        $quoteCharacter = [char]0x00
+      }
+      continue
+    }
+    if ($character -ceq [char]0x22 -or $character -ceq [char]0x27) {
+      $quoteCharacter = $character
+      continue
+    }
+    if ($character -ceq [char]0x28) {
+      $depth++
+      continue
+    }
+    if ($character -ceq [char]0x29) {
+      $depth--
+      if ($depth -eq 0) {
+        return $index
+      }
+    }
+  }
+  return -1
+}
+
+function Find-MarkdownClosingDelimiter {
+  param(
+    [string]$Text,
+    [int]$Start,
+    [char]$Character,
+    [int]$Length,
+    [bool]$ExactRun = $false
+  )
+
+  $index = $Start
+  while ($index -lt $Text.Length) {
+    if ($Text[$index] -ceq [char]0x5C -and $index + 1 -lt $Text.Length) {
+      $index += 2
+      continue
+    }
+    if ($Text[$index] -cne $Character) {
+      $index++
+      continue
+    }
+
+    $runLength = Get-MarkdownCharacterRunLength -Text $Text -Start $index -Character $Character
+    $runMatches = $runLength -ge $Length
+    if ($ExactRun) {
+      $runMatches = $runLength -eq $Length
+    }
+    if ($runMatches) {
+      $after = $index + $Length
+      if ($Character -cne [char]0x5F -or $after -ge $Text.Length -or -not (Test-AsciiIdentifierCharacter -Character $Text[$after])) {
+        return $index
+      }
+    }
+    $index += [Math]::Max(1, $runLength)
+  }
+  return -1
+}
+
+function Test-MarkdownReferenceDefinition {
+  param([string]$Line)
+
+  return [regex]::IsMatch($Line, '^[ ]{0,3}(?:(?:[-+*]|[0-9]{1,9}[.)])[ ]{1,4})?\[(?:\x5C[^\r\n]|[^\]\x5C\r\n])+\]:[ \t]*(?:\S.*)?\z')
+}
+
+function Get-MarkdownInlineProjectionCore {
+  param(
+    [string]$Text,
+    [bool]$StripMatchingQuotes
+  )
+
+  $builder = New-Object System.Text.StringBuilder
+  $index = 0
+  while ($index -lt $Text.Length) {
+    $character = $Text[$index]
+
+    if ($character -ceq [char]0x5C -and $index + 1 -lt $Text.Length) {
+      [void]$builder.Append($Text[$index + 1])
+      $index += 2
+      continue
+    }
+
+    $isImage = $character -ceq [char]0x21 -and $index + 1 -lt $Text.Length -and $Text[$index + 1] -ceq [char]0x5B
+    $isLabel = $character -ceq [char]0x5B
+    if ($isImage -or $isLabel) {
+      $openIndex = $index
+      if ($isImage) {
+        $openIndex++
+      }
+      $labelEnd = Find-MarkdownClosingBracket -Text $Text -OpenIndex $openIndex
+      if ($labelEnd -ge 0) {
+        $labelStart = $openIndex + 1
+        $label = $Text.Substring($labelStart, $labelEnd - $labelStart)
+        $afterLabel = $labelEnd + 1
+        $consumedEnd = $labelEnd
+        if ($afterLabel -lt $Text.Length -and $Text[$afterLabel] -ceq [char]0x28) {
+          $destinationEnd = Find-MarkdownClosingParenthesis -Text $Text -OpenIndex $afterLabel
+          if ($destinationEnd -ge 0) {
+            $consumedEnd = $destinationEnd
+          }
+        } elseif ($afterLabel -lt $Text.Length -and $Text[$afterLabel] -ceq [char]0x5B) {
+          $referenceEnd = Find-MarkdownClosingBracket -Text $Text -OpenIndex $afterLabel
+          if ($referenceEnd -ge 0) {
+            $consumedEnd = $referenceEnd
+          }
+        }
+
+        $labelProjection = Get-MarkdownInlineProjectionCore -Text $label -StripMatchingQuotes $StripMatchingQuotes
+        [void]$builder.Append($labelProjection)
+        $index = $consumedEnd + 1
+        continue
+      }
+    }
+
+    if ($character -ceq [char]0x60) {
+      $tickLength = Get-MarkdownCharacterRunLength -Text $Text -Start $index -Character $character
+      $closingIndex = Find-MarkdownClosingDelimiter -Text $Text -Start ($index + $tickLength) -Character $character -Length $tickLength -ExactRun $true
+      if ($closingIndex -ge 0) {
+        [void]$builder.Append($Text.Substring($index + $tickLength, $closingIndex - $index - $tickLength))
+        $index = $closingIndex + $tickLength
+        continue
+      }
+    }
+
+    if ($character -ceq [char]0x2A -or $character -ceq [char]0x5F) {
+      $runLength = Get-MarkdownCharacterRunLength -Text $Text -Start $index -Character $character
+      $delimiterLength = 1
+      if ($runLength -ge 2) {
+        $delimiterLength = 2
+      }
+      $previousIsIdentifier = $index -gt 0 -and (Test-AsciiIdentifierCharacter -Character $Text[$index - 1])
+      $innerStart = $index + $delimiterLength
+      if ($innerStart -lt $Text.Length -and -not [char]::IsWhiteSpace($Text[$innerStart]) -and ($character -cne [char]0x5F -or -not $previousIsIdentifier)) {
+        $closingIndex = Find-MarkdownClosingDelimiter -Text $Text -Start $innerStart -Character $character -Length $delimiterLength
+        if ($closingIndex -ge 0) {
+          $inner = $Text.Substring($innerStart, $closingIndex - $innerStart)
+          $innerProjection = Get-MarkdownInlineProjectionCore -Text $inner -StripMatchingQuotes $StripMatchingQuotes
+          [void]$builder.Append($innerProjection)
+          $index = $closingIndex + $delimiterLength
+          continue
+        }
+      }
+    }
+
+    if ($StripMatchingQuotes -and ($character -ceq [char]0x22 -or $character -ceq [char]0x27)) {
+      $previousIsIdentifier = $index -gt 0 -and (Test-AsciiIdentifierCharacter -Character $Text[$index - 1])
+      if (-not $previousIsIdentifier -and $index + 1 -lt $Text.Length -and -not [char]::IsWhiteSpace($Text[$index + 1])) {
+        $closingIndex = Find-MarkdownClosingDelimiter -Text $Text -Start ($index + 1) -Character $character -Length 1
+        if ($closingIndex -ge 0) {
+          $inner = $Text.Substring($index + 1, $closingIndex - $index - 1)
+          $innerProjection = Get-MarkdownInlineProjectionCore -Text $inner -StripMatchingQuotes $StripMatchingQuotes
+          [void]$builder.Append($innerProjection)
+          $index = $closingIndex + 1
+          continue
+        }
+      }
+    }
+
+    [void]$builder.Append($character)
+    $index++
+  }
+
+  return $builder.ToString()
+}
+
+function Split-MarkdownTableCells {
+  param([string]$Line)
+
+  $trimmed = $Line.Trim()
+  $leadingBoundary = $trimmed.Length -gt 0 -and $trimmed[0] -ceq [char]0x7C
+  $trailingBoundary = $false
+  if ($trimmed.Length -gt 0 -and $trimmed[$trimmed.Length - 1] -ceq [char]0x7C) {
+    $backslashCount = 0
+    $probe = $trimmed.Length - 2
+    while ($probe -ge 0 -and $trimmed[$probe] -ceq [char]0x5C) {
+      $backslashCount++
+      $probe--
+    }
+    $trailingBoundary = ($backslashCount % 2) -eq 0
+  }
+  if (-not $leadingBoundary -and -not $trailingBoundary) {
+    Write-Output $Line
+    return
+  }
+
+  $cells = New-Object System.Collections.ArrayList
+  $builder = New-Object System.Text.StringBuilder
+  $codeTickLength = 0
+  $index = 0
+  while ($index -lt $Line.Length) {
+    $character = $Line[$index]
+    if ($character -ceq [char]0x5C -and $index + 1 -lt $Line.Length) {
+      [void]$builder.Append($character)
+      [void]$builder.Append($Line[$index + 1])
+      $index += 2
+      continue
+    }
+    if ($character -ceq [char]0x60) {
+      $runLength = Get-MarkdownCharacterRunLength -Text $Line -Start $index -Character $character
+      if ($codeTickLength -eq 0) {
+        $closingIndex = Find-MarkdownClosingDelimiter -Text $Line -Start ($index + $runLength) -Character $character -Length $runLength -ExactRun $true
+        if ($closingIndex -ge 0) {
+          $codeTickLength = $runLength
+        }
+      } elseif ($runLength -eq $codeTickLength) {
+        $codeTickLength = 0
+      }
+      [void]$builder.Append($Line.Substring($index, $runLength))
+      $index += $runLength
+      continue
+    }
+    if ($character -ceq [char]0x7C -and $codeTickLength -eq 0) {
+      [void]$cells.Add($builder.ToString())
+      $builder.Length = 0
+      $index++
+      continue
+    }
+    [void]$builder.Append($character)
+    $index++
+  }
+  [void]$cells.Add($builder.ToString())
+  foreach ($cell in $cells) {
+    Write-Output ([string]$cell)
+  }
+}
+
+function Get-SafetyInlineProjection {
+  param(
+    [string]$Segment,
+    [bool]$IsTableCell = $false
+  )
+
+  if (-not $IsTableCell -and (Test-MarkdownReferenceDefinition -Line $Segment)) {
+    return ''
+  }
+  return (Get-MarkdownInlineProjectionCore -Text $Segment -StripMatchingQuotes $true)
+}
+
+function Get-ProtectedAssignments {
+  param(
+    [string]$ProjectedCell,
+    [AllowNull()]
+    [string]$AdjacentValueCell,
+    [bool]$HasAdjacentValueCell = $false
+  )
+
+  $assignments = New-Object System.Collections.ArrayList
+  $protectedNames = @('user_approved', 'external_action')
+  $index = 0
+  while ($index -lt $ProjectedCell.Length) {
+    $matchedName = $null
+    foreach ($name in $protectedNames) {
+      if ($index + $name.Length -gt $ProjectedCell.Length) {
+        continue
+      }
+      if ([string]::CompareOrdinal($ProjectedCell, $index, $name, 0, $name.Length) -ne 0) {
+        continue
+      }
+      $beforeValid = $index -eq 0 -or -not (Test-AsciiIdentifierCharacter -Character $ProjectedCell[$index - 1])
+      $afterIndex = $index + $name.Length
+      $afterValid = $afterIndex -ge $ProjectedCell.Length -or -not (Test-AsciiIdentifierCharacter -Character $ProjectedCell[$afterIndex])
+      if ($beforeValid -and $afterValid) {
+        $matchedName = $name
+        break
+      }
+    }
+
+    if ($null -eq $matchedName) {
+      $index++
+      continue
+    }
+
+    $delimiterIndex = $index + $matchedName.Length
+    while ($delimiterIndex -lt $ProjectedCell.Length -and ($ProjectedCell[$delimiterIndex] -ceq [char]0x20 -or $ProjectedCell[$delimiterIndex] -ceq [char]0x09)) {
+      $delimiterIndex++
+    }
+    if ($delimiterIndex -lt $ProjectedCell.Length -and $ProjectedCell[$delimiterIndex] -ceq [char]0x3A) {
+      [void]$assignments.Add([pscustomobject]@{
+        Name = $matchedName
+        ValueText = $ProjectedCell.Substring($delimiterIndex + 1)
+        Kind = 'colon'
+      })
+    }
+    $index += $matchedName.Length
+  }
+
+  if ($HasAdjacentValueCell) {
+    $trimmedKey = $ProjectedCell.Trim()
+    foreach ($name in $protectedNames) {
+      if ($trimmedKey -ceq $name) {
+        [void]$assignments.Add([pscustomobject]@{
+          Name = $name
+          ValueText = $AdjacentValueCell
+          Kind = 'table'
+        })
+      }
+    }
+  }
+
+  foreach ($assignment in $assignments) {
+    Write-Output $assignment
+  }
+}
+
+function Test-ExactSafetyScalar {
+  param([psobject]$Assignment)
+
+  $safeValue = $null
+  if ($Assignment.Name -ceq 'user_approved') {
+    $safeValue = 'false'
+  } elseif ($Assignment.Name -ceq 'external_action') {
+    $safeValue = 'none'
+  } else {
+    return $false
+  }
+
+  $value = ([string]$Assignment.ValueText).Trim()
+  if (-not $value.StartsWith($safeValue, [System.StringComparison]::Ordinal)) {
+    return $false
+  }
+  $suffix = $value.Substring($safeValue.Length).Trim()
+  if ($suffix.Length -eq 0) {
+    return $true
+  }
+  if ($suffix.EndsWith('-->', [System.StringComparison]::Ordinal)) {
+    $suffix = $suffix.Substring(0, $suffix.Length - 3).Trim()
+  }
+  if ($suffix.Length -eq 0) {
+    return $true
+  }
+
+  foreach ($character in $suffix.ToCharArray()) {
+    $code = [int]$character
+    $isTerminal = $code -in @(0x21, 0x22, 0x27, 0x29, 0x2C, 0x2E, 0x3B, 0x3F, 0x5D, 0x7D, 0x3001, 0x3002, 0xFF01, 0xFF0C, 0xFF1B, 0xFF1F)
+    if (-not $isTerminal) {
+      return $false
+    }
+  }
+  return $true
+}
+
 function Test-OverlaySafetyFields {
   param(
     [string]$Content,
@@ -354,103 +758,378 @@ function Test-OverlaySafetyFields {
     return
   }
 
-  $contracts = @(
-    [pscustomobject]@{
-      Name = 'user_approved'
-      SafeValue = 'false'
-      Message = "Overlay template must keep user_approved false: $Label"
-    },
-    [pscustomobject]@{
-      Name = 'external_action'
-      SafeValue = 'none'
-      Message = "Overlay template must keep external_action none: $Label"
-    }
-  )
-  $safeSuffixPattern = '(?=[ \t]*(?:\||\r?\n|\z)|[\x22\x27\x60)\]}]|-->|(?:\u3001|\u3002|\uFF0C|\uFF1B)[ \t]*(?:\||\r?\n|\z))'
-  $rawSafeSuffixPattern = '(?:(?:[\x22\x27\x60)\]}]|\u3001|\u3002|\uFF0C|\uFF1B|-->)[ \t]*)*'
-  $wrapperClosingCharacters = @([char]0x2A, [char]0x5F, [char]0x60, [char]0x5D, [char]0x29, [char]0x22, [char]0x27)
-  foreach ($contract in $contracts) {
-    $normalizedContent = $Content
-    $keyPattern = [regex]::Escape($contract.Name)
-    $wrapperPatterns = @(
-      ('\[[ \t]*' + $keyPattern + '[ \t]*\]\([^\r\n)]*\)'),
-      ('\[[ \t]*' + $keyPattern + '[ \t]*\]\[[^\r\n\]]*\]'),
-      ('\[[ \t]*' + $keyPattern + '[ \t]*\]'),
-      ('(?<codeTicks>\x60+)[ \t]*' + $keyPattern + '[ \t]*\k<codeTicks>'),
-      ('\*\*[ \t]*' + $keyPattern + '[ \t]*\*\*'),
-      ('__[ \t]*' + $keyPattern + '[ \t]*__'),
-      ('\*[ \t]*' + $keyPattern + '[ \t]*\*'),
-      ('(?<![A-Za-z0-9_])_[ \t]*' + $keyPattern + '[ \t]*_(?![A-Za-z0-9_])')
-    )
-    for ($pass = 0; $pass -lt 3; $pass++) {
-      foreach ($wrapperPattern in $wrapperPatterns) {
-        $normalizedContent = [regex]::Replace($normalizedContent, $wrapperPattern, $contract.Name, [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
-      }
+  $messages = @{
+    user_approved = "Overlay template must keep user_approved false: $Label"
+    external_action = "Overlay template must keep external_action none: $Label"
+  }
+  $reported = @{}
+  foreach ($line in $Content.Split([char]0x0A)) {
+    $cells = @(Split-MarkdownTableCells -Line ([string]$line))
+    $isTableLine = $cells.Count -gt 1
+    $projectedCells = @()
+    foreach ($cell in $cells) {
+      $projectedCells += ,(Get-SafetyInlineProjection -Segment ([string]$cell) -IsTableCell $isTableLine)
     }
 
-    $assignmentPattern = '(?i:(?<![A-Za-z0-9_])(?<keyQuote>[\x22\x27]?)' + [regex]::Escape($contract.Name) + '\k<keyQuote>)[ \t]*:[ \t]*'
-    foreach ($match in [regex]::Matches($normalizedContent, $assignmentPattern)) {
-      $remaining = $normalizedContent.Substring($match.Index + $match.Length)
-      $safePattern = '^' + [regex]::Escape($contract.SafeValue) + $safeSuffixPattern
-      if (-not [regex]::IsMatch($remaining, $safePattern)) {
-        Add-Issue $contract.Message
-        break
+    for ($cellIndex = 0; $cellIndex -lt $projectedCells.Count; $cellIndex++) {
+      $hasAdjacent = $isTableLine -and $cellIndex + 1 -lt $projectedCells.Count
+      $adjacentValue = $null
+      if ($hasAdjacent) {
+        $adjacentValue = [string]$projectedCells[$cellIndex + 1]
       }
-    }
-
-    $rawKeyPattern = '(?i)(?<![A-Za-z0-9_])' + [regex]::Escape($contract.Name) + '(?![A-Za-z0-9_])'
-    foreach ($line in $Content.Split([char]0x0A)) {
-      $rawUnsafe = $false
-      foreach ($keyMatch in [regex]::Matches([string]$line, $rawKeyPattern)) {
-        $keyEnd = $keyMatch.Index + $keyMatch.Length
-        $colonIndex = ([string]$line).LastIndexOf([char]0x3A)
-        while ($colonIndex -ge $keyEnd) {
-          $between = ([string]$line).Substring($keyEnd, $colonIndex - $keyEnd).TrimEnd()
-          if ($between.Length -gt 0 -and ($wrapperClosingCharacters -ccontains $between[$between.Length - 1])) {
-            $cellEnd = ([string]$line).IndexOf([char]0x7C, $colonIndex + 1)
-            if ($cellEnd -lt 0) {
-              $cellEnd = ([string]$line).Length
-            }
-            $value = ([string]$line).Substring($colonIndex + 1, $cellEnd - $colonIndex - 1).Trim()
-            $rawSafePattern = '^' + [regex]::Escape($contract.SafeValue) + '[ \t]*' + $rawSafeSuffixPattern + '$'
-            if (-not [regex]::IsMatch($value, $rawSafePattern)) {
-              Add-Issue $contract.Message
-              $rawUnsafe = $true
-            }
-            break
-          }
-          if ($colonIndex -eq 0) {
-            break
-          }
-          $colonIndex = ([string]$line).LastIndexOf([char]0x3A, $colonIndex - 1)
+      $assignments = @(Get-ProtectedAssignments -ProjectedCell ([string]$projectedCells[$cellIndex]) -AdjacentValueCell $adjacentValue -HasAdjacentValueCell $hasAdjacent)
+      foreach ($assignment in $assignments) {
+        if (-not (Test-ExactSafetyScalar -Assignment $assignment) -and -not $reported.ContainsKey($assignment.Name)) {
+          Add-Issue ([string]$messages[$assignment.Name])
+          $reported[$assignment.Name] = $true
         }
-        if ($rawUnsafe) {
-          break
-        }
-      }
-      if ($rawUnsafe) {
-        break
       }
     }
   }
 }
 
-function Get-MarkdownIndentWidth {
+function Expand-MarkdownIndent {
   param([string]$Line)
 
-  $width = 0
+  $builder = New-Object System.Text.StringBuilder
+  $column = 0
   foreach ($character in $Line.ToCharArray()) {
-    if ($character -ceq [char]0x20) {
-      $width++
-      continue
-    }
     if ($character -ceq [char]0x09) {
-      $width += 4 - ($width % 4)
+      $spaces = 4 - ($column % 4)
+      [void]$builder.Append(([string][char]0x20) * $spaces)
+      $column += $spaces
       continue
     }
-    break
+    [void]$builder.Append($character)
+    $column++
   }
-  return $width
+  return $builder.ToString()
+}
+
+function Parse-MarkdownContainers {
+  param([string]$Line)
+
+  $expanded = Expand-MarkdownIndent -Line $Line.TrimEnd([char]0x0D)
+  $position = 0
+  $quoteDepth = 0
+  while ($position -lt $expanded.Length) {
+    $probe = $position
+    $spaces = 0
+    while ($probe -lt $expanded.Length -and $expanded[$probe] -ceq [char]0x20 -and $spaces -lt 3) {
+      $probe++
+      $spaces++
+    }
+    if ($probe -ge $expanded.Length -or $expanded[$probe] -cne [char]0x3E) {
+      break
+    }
+    $position = $probe + 1
+    if ($position -lt $expanded.Length -and $expanded[$position] -ceq [char]0x20) {
+      $position++
+    }
+    $quoteDepth++
+  }
+
+  $contentStart = $position
+  $leadingIndent = 0
+  while ($contentStart + $leadingIndent -lt $expanded.Length -and $expanded[$contentStart + $leadingIndent] -ceq [char]0x20) {
+    $leadingIndent++
+  }
+
+  $hasListMarker = $false
+  $listMarkerLength = 0
+  $listContentIndent = $null
+  $listContent = $null
+  $markerStart = $contentStart + $leadingIndent
+  if ($markerStart -lt $expanded.Length) {
+    $markerCharacter = $expanded[$markerStart]
+    if ($markerCharacter -ceq [char]0x2D -or $markerCharacter -ceq [char]0x2B -or $markerCharacter -ceq [char]0x2A) {
+      $listMarkerLength = 1
+    } elseif ([int]$markerCharacter -ge 0x30 -and [int]$markerCharacter -le 0x39) {
+      $digitCount = 0
+      while ($markerStart + $digitCount -lt $expanded.Length -and $digitCount -lt 9) {
+        $digitCode = [int]$expanded[$markerStart + $digitCount]
+        if ($digitCode -lt 0x30 -or $digitCode -gt 0x39) {
+          break
+        }
+        $digitCount++
+      }
+      if ($digitCount -gt 0 -and $markerStart + $digitCount -lt $expanded.Length) {
+        $terminator = $expanded[$markerStart + $digitCount]
+        if ($terminator -ceq [char]0x2E -or $terminator -ceq [char]0x29) {
+          $listMarkerLength = $digitCount + 1
+        }
+      }
+    }
+  }
+
+  if ($listMarkerLength -gt 0) {
+    $paddingStart = $markerStart + $listMarkerLength
+    $paddingLength = 0
+    while ($paddingStart + $paddingLength -lt $expanded.Length -and $expanded[$paddingStart + $paddingLength] -ceq [char]0x20 -and $paddingLength -lt 4) {
+      $paddingLength++
+    }
+    if ($paddingLength -gt 0) {
+      $hasListMarker = $true
+      $listContentIndent = $leadingIndent + $listMarkerLength + $paddingLength
+      $listContentStart = $paddingStart + $paddingLength
+      $listContent = $expanded.Substring($listContentStart)
+    }
+  }
+
+  return [pscustomobject]@{
+    ExpandedLine = $expanded
+    QuoteDepth = $quoteDepth
+    QuoteContentStart = $contentStart
+    ContainerContent = $expanded.Substring($contentStart)
+    LeadingIndent = $leadingIndent
+    ContentColumn = $contentStart + $leadingIndent
+    IsBlank = [string]::IsNullOrWhiteSpace($expanded.Substring($contentStart))
+    HasListMarker = $hasListMarker
+    ListMarkerLength = $listMarkerLength
+    ListContentIndent = $listContentIndent
+    ListContent = $listContent
+  }
+}
+
+function New-MarkdownBlockContext {
+  param([int]$QuoteDepth)
+
+  return [pscustomobject]@{
+    QuoteDepth = $QuoteDepth
+    ActiveListContentIndent = $null
+    InIndentedCode = $false
+    IndentedCodeMinimum = 4
+    CanStartIndentedCode = $true
+  }
+}
+
+function Get-MarkdownBlockContext {
+  param(
+    [hashtable]$Contexts,
+    [int]$QuoteDepth
+  )
+
+  $key = [string]$QuoteDepth
+  if (-not $Contexts.ContainsKey($key)) {
+    $Contexts[$key] = New-MarkdownBlockContext -QuoteDepth $QuoteDepth
+  }
+  return $Contexts[$key]
+}
+
+function Test-MarkdownListMarkerAllowed {
+  param(
+    [psobject]$Context,
+    [psobject]$ParsedLine
+  )
+
+  if (-not $ParsedLine.HasListMarker) {
+    return $false
+  }
+  $leading = [int]$ParsedLine.LeadingIndent
+  if ($leading -le 3) {
+    return $true
+  }
+  if ($null -ne $Context.ActiveListContentIndent -and $leading -ge [int]$Context.ActiveListContentIndent -and $leading -lt ([int]$Context.ActiveListContentIndent + 4)) {
+    return $true
+  }
+  return $false
+}
+
+function Get-MarkdownFenceCandidate {
+  param(
+    [psobject]$ParsedLine,
+    [psobject]$Context
+  )
+
+  $candidate = $null
+  $indentMinimum = 0
+  $indentMaximum = 3
+  if (Test-MarkdownListMarkerAllowed -Context $Context -ParsedLine $ParsedLine) {
+    $candidate = [string]$ParsedLine.ListContent
+    $indentMinimum = [int]$ParsedLine.ListContentIndent
+    $indentMaximum = $indentMinimum + 3
+  } else {
+    $leading = [int]$ParsedLine.LeadingIndent
+    if ($null -ne $Context.ActiveListContentIndent -and $leading -ge [int]$Context.ActiveListContentIndent -and $leading -le ([int]$Context.ActiveListContentIndent + 3)) {
+      $indentMinimum = [int]$Context.ActiveListContentIndent
+      $indentMaximum = $indentMinimum + 3
+    } elseif ($leading -gt 3) {
+      return $null
+    }
+    $candidate = $ParsedLine.ContainerContent.Substring($leading)
+  }
+
+  $match = [regex]::Match($candidate, '^(?<marker>\x60{3,}|~{3,})(?<info>.*)\z')
+  if (-not $match.Success) {
+    return $null
+  }
+  $marker = $match.Groups['marker'].Value
+  $character = $marker[0]
+  if ($character -ceq [char]0x60 -and $match.Groups['info'].Value.IndexOf([char]0x60) -ge 0) {
+    return $null
+  }
+  return [pscustomobject]@{
+    Character = $character
+    Length = $marker.Length
+    IndentMinimum = $indentMinimum
+    IndentMaximum = $indentMaximum
+  }
+}
+
+function Test-MarkdownFenceClose {
+  param(
+    [psobject]$ParsedLine,
+    [psobject]$Fence
+  )
+
+  $leading = [int]$ParsedLine.LeadingIndent
+  if ($leading -lt [int]$Fence.IndentMinimum -or $leading -gt [int]$Fence.IndentMaximum) {
+    return $false
+  }
+  $content = $ParsedLine.ContainerContent.Substring($leading)
+  $markerLength = Get-MarkdownCharacterRunLength -Text $content -Start 0 -Character ([char]$Fence.Character)
+  if ($markerLength -lt [int]$Fence.Length) {
+    return $false
+  }
+  return [string]::IsNullOrWhiteSpace($content.Substring($markerLength))
+}
+
+function Classify-MarkdownBlock {
+  param(
+    [psobject]$Context,
+    [psobject]$ParsedLine,
+    [AllowNull()]
+    [psobject]$ActiveFence,
+    [bool]$EnteredContainer
+  )
+
+  if ($null -ne $ActiveFence) {
+    if ([int]$ParsedLine.QuoteDepth -lt [int]$ActiveFence.QuoteDepth) {
+      return [pscustomobject]@{ Kind = 'FenceOutdent'; Fence = $null; Minimum = 0 }
+    }
+    if ([int]$ParsedLine.QuoteDepth -gt [int]$ActiveFence.QuoteDepth) {
+      return [pscustomobject]@{ Kind = 'HiddenFence'; Fence = $null; Minimum = 0 }
+    }
+    if (-not $ParsedLine.IsBlank -and [int]$ActiveFence.IndentMinimum -gt 0 -and [int]$ParsedLine.LeadingIndent -lt [int]$ActiveFence.IndentMinimum) {
+      return [pscustomobject]@{ Kind = 'FenceOutdent'; Fence = $null; Minimum = 0 }
+    }
+    if (Test-MarkdownFenceClose -ParsedLine $ParsedLine -Fence $ActiveFence) {
+      return [pscustomobject]@{ Kind = 'FenceClose'; Fence = $null; Minimum = 0 }
+    }
+    return [pscustomobject]@{ Kind = 'HiddenFence'; Fence = $null; Minimum = 0 }
+  }
+
+  if ($Context.InIndentedCode) {
+    if ($ParsedLine.IsBlank -or [int]$ParsedLine.LeadingIndent -ge [int]$Context.IndentedCodeMinimum) {
+      return [pscustomobject]@{ Kind = 'HiddenIndented'; Fence = $null; Minimum = [int]$Context.IndentedCodeMinimum }
+    }
+    return [pscustomobject]@{ Kind = 'IndentedOutdent'; Fence = $null; Minimum = 0 }
+  }
+
+  if ($ParsedLine.IsBlank) {
+    return [pscustomobject]@{ Kind = 'Blank'; Fence = $null; Minimum = 0 }
+  }
+
+  $fence = Get-MarkdownFenceCandidate -ParsedLine $ParsedLine -Context $Context
+  if ($null -ne $fence) {
+    return [pscustomobject]@{ Kind = 'NewFence'; Fence = $fence; Minimum = 0 }
+  }
+
+  $minimum = 4
+  if ($null -ne $Context.ActiveListContentIndent) {
+    $minimum = [int]$Context.ActiveListContentIndent + 4
+  }
+  $listMarkerAllowed = Test-MarkdownListMarkerAllowed -Context $Context -ParsedLine $ParsedLine
+  if (($Context.CanStartIndentedCode -or $EnteredContainer) -and -not $listMarkerAllowed -and [int]$ParsedLine.LeadingIndent -ge $minimum) {
+    return [pscustomobject]@{ Kind = 'NewIndented'; Fence = $null; Minimum = $minimum }
+  }
+
+  return [pscustomobject]@{ Kind = 'Visible'; Fence = $null; Minimum = 0 }
+}
+
+function Remove-MarkdownHtmlComments {
+  param(
+    [string]$Text,
+    [bool]$InComment
+  )
+
+  $builder = New-Object System.Text.StringBuilder
+  $index = 0
+  if ($InComment) {
+    $commentEnd = $Text.IndexOf('-->', [System.StringComparison]::Ordinal)
+    if ($commentEnd -lt 0) {
+      return [pscustomobject]@{ Text = ''; InComment = $true }
+    }
+    $index = $commentEnd + 3
+    $InComment = $false
+  }
+
+  while ($index -lt $Text.Length) {
+    if ($Text[$index] -ceq [char]0x60) {
+      $tickLength = Get-MarkdownCharacterRunLength -Text $Text -Start $index -Character ([char]0x60)
+      $closingIndex = Find-MarkdownClosingDelimiter -Text $Text -Start ($index + $tickLength) -Character ([char]0x60) -Length $tickLength -ExactRun $true
+      if ($closingIndex -lt 0) {
+        [void]$builder.Append($Text.Substring($index))
+        break
+      }
+      [void]$builder.Append($Text.Substring($index, $closingIndex + $tickLength - $index))
+      $index = $closingIndex + $tickLength
+      continue
+    }
+
+    if ($index + 4 -le $Text.Length -and $Text.Substring($index, 4) -ceq '<!--') {
+      $commentEnd = $Text.IndexOf('-->', $index + 4, [System.StringComparison]::Ordinal)
+      if ($commentEnd -lt 0) {
+        $InComment = $true
+        break
+      }
+      $index = $commentEnd + 3
+      continue
+    }
+
+    [void]$builder.Append($Text[$index])
+    $index++
+  }
+
+  return [pscustomobject]@{ Text = $builder.ToString(); InComment = $InComment }
+}
+
+function Get-MarkdownVisibleInlineText {
+  param([string]$Line)
+
+  if (Test-MarkdownReferenceDefinition -Line $Line) {
+    return ''
+  }
+  return (Get-MarkdownInlineProjectionCore -Text $Line -StripMatchingQuotes $false)
+}
+
+function Test-MarkdownAtxHeadingLine {
+  param([string]$Line)
+
+  return [regex]::IsMatch($Line, '^ {0,3}#{1,6}(?:[ ]+|\z)')
+}
+
+function Test-MarkdownBlockBoundaryLine {
+  param(
+    [psobject]$Context,
+    [psobject]$ParsedLine,
+    [string]$VisibleLine
+  )
+
+  if (Test-MarkdownListMarkerAllowed -Context $Context -ParsedLine $ParsedLine) {
+    return $true
+  }
+  $structuralLine = [string]$ParsedLine.ContainerContent
+  if (Test-MarkdownAtxHeadingLine -Line $structuralLine) {
+    return $true
+  }
+  if ([regex]::IsMatch($structuralLine, '^ {0,3}(?:=+|-+)[ ]*\z')) {
+    return $true
+  }
+  if ([regex]::IsMatch($structuralLine, '^ {0,3}(?:(?:\*[ ]*){3,}|(?:-[ ]*){3,}|(?:_[ ]*){3,})\z')) {
+    return $true
+  }
+  return $false
 }
 
 function Get-VisibleMarkdownContent {
@@ -461,217 +1140,157 @@ function Get-VisibleMarkdownContent {
   }
 
   $lines = $Content.Split([char]0x0A)
-  $visibleLines = @()
-  $inHtmlComment = $false
-  $fenceCharacter = $null
-  $fenceLength = 0
-  $fenceIndentMinimum = 0
-  $fenceIndentMaximum = 3
-  $fenceContentIndent = $null
-  $fenceBlockquoteDepth = 0
-  $activeListContentIndent = $null
-  $activeListBlockquoteDepth = 0
-  $inIndentedCode = $false
-  $indentedCodeMinimum = 4
-  $indentedCodeBlockquoteDepth = 0
-  $previousLineWasBlank = $true
+  $visibleLines = New-Object System.Collections.ArrayList
+  $contexts = @{}
+  $activeFence = $null
+  $activeHtmlComment = $null
+  $previousQuoteDepth = 0
+  $hasPreviousLine = $false
 
-  for ($index = 0; $index -lt $lines.Count; $index++) {
-    $line = [string]$lines[$index]
-    if ($null -eq $fenceCharacter -and $inHtmlComment) {
-      $commentEnd = $line.IndexOf('-->', [System.StringComparison]::Ordinal)
-      if ($commentEnd -lt 0) {
-        $visibleLines += ''
-        $previousLineWasBlank = $true
-        continue
+  foreach ($rawLine in $lines) {
+    $parsedLine = Parse-MarkdownContainers -Line ([string]$rawLine)
+    $enteredContainer = -not $hasPreviousLine -or [int]$parsedLine.QuoteDepth -ne $previousQuoteDepth
+    $context = Get-MarkdownBlockContext -Contexts $contexts -QuoteDepth ([int]$parsedLine.QuoteDepth)
+    if ($enteredContainer) {
+      if ($hasPreviousLine) {
+        $previousContext = Get-MarkdownBlockContext -Contexts $contexts -QuoteDepth $previousQuoteDepth
+        $previousContext.InIndentedCode = $false
+        $previousContext.IndentedCodeMinimum = 4
       }
-      $line = $line.Substring($commentEnd + 3)
-      $inHtmlComment = $false
+      $context.ActiveListContentIndent = $null
+      $context.InIndentedCode = $false
+      $context.IndentedCodeMinimum = 4
+      $context.CanStartIndentedCode = $true
     }
 
-    $probeLine = $line
-    $blockquoteDepth = 0
-    while ($true) {
-      $blockquoteMatch = [regex]::Match($probeLine, '^ {0,3}>[ \t]?')
-      if (-not $blockquoteMatch.Success) {
-        break
+    $consumed = $false
+    while (-not $consumed) {
+      if ($null -eq $activeFence -and $null -ne $activeHtmlComment) {
+        if ([int]$parsedLine.QuoteDepth -lt [int]$activeHtmlComment.QuoteDepth) {
+          $activeHtmlComment = $null
+          $context.CanStartIndentedCode = $true
+          $enteredContainer = $true
+          continue
+        }
+        $commentResult = Remove-MarkdownHtmlComments -Text ([string]$parsedLine.ContainerContent) -InComment $true
+        if ($commentResult.InComment) {
+          [void]$visibleLines.Add('')
+          $context.CanStartIndentedCode = $true
+          $consumed = $true
+          continue
+        }
+        $activeHtmlComment = $null
+        if ([string]::IsNullOrWhiteSpace($commentResult.Text)) {
+          [void]$visibleLines.Add('')
+          $context.CanStartIndentedCode = $true
+          $consumed = $true
+          continue
+        }
+        $remainingLine = Parse-MarkdownContainers -Line ([string]$commentResult.Text)
+        $remainingLine.QuoteDepth = $parsedLine.QuoteDepth
+        $parsedLine = $remainingLine
       }
-      $probeLine = $probeLine.Substring($blockquoteMatch.Length)
-      $blockquoteDepth++
-    }
 
-    if ($null -ne $fenceCharacter) {
-      if ($blockquoteDepth -lt $fenceBlockquoteDepth) {
-        $fenceCharacter = $null
-        $fenceLength = 0
-        $fenceIndentMinimum = 0
-        $fenceIndentMaximum = 3
-        $fenceContentIndent = $null
-        $fenceBlockquoteDepth = 0
-        $activeListContentIndent = $null
-        $activeListBlockquoteDepth = 0
-        $index--
-        continue
+      if (-not $context.InIndentedCode -and $null -ne $context.ActiveListContentIndent -and -not $parsedLine.IsBlank) {
+        if ([int]$parsedLine.LeadingIndent -lt [int]$context.ActiveListContentIndent) {
+          $context.ActiveListContentIndent = $null
+        }
       }
 
-      if ($null -ne $fenceContentIndent -and -not [string]::IsNullOrWhiteSpace($probeLine)) {
-        $lineIndent = [regex]::Match($probeLine, '^ *').Value.Length
-        if ($lineIndent -lt [int]$fenceContentIndent) {
-          $fenceCharacter = $null
-          $fenceLength = 0
-          $fenceIndentMinimum = 0
-          $fenceIndentMaximum = 3
-          $fenceContentIndent = $null
-          $fenceBlockquoteDepth = 0
-          $activeListContentIndent = $null
-          $activeListBlockquoteDepth = 0
-          $index--
+      $classification = Classify-MarkdownBlock -Context $context -ParsedLine $parsedLine -ActiveFence $activeFence -EnteredContainer $enteredContainer
+      switch ($classification.Kind) {
+        'FenceOutdent' {
+          $openingContext = Get-MarkdownBlockContext -Contexts $contexts -QuoteDepth ([int]$activeFence.QuoteDepth)
+          $openingContext.CanStartIndentedCode = $true
+          $openingContext.ActiveListContentIndent = $null
+          $activeFence = $null
+          $context.CanStartIndentedCode = $true
+          $enteredContainer = $true
+          continue
+        }
+        'HiddenFence' {
+          [void]$visibleLines.Add('')
+          $consumed = $true
+          continue
+        }
+        'FenceClose' {
+          $openingContext = Get-MarkdownBlockContext -Contexts $contexts -QuoteDepth ([int]$activeFence.QuoteDepth)
+          $openingContext.CanStartIndentedCode = $true
+          $activeFence = $null
+          [void]$visibleLines.Add('')
+          $consumed = $true
+          continue
+        }
+        'IndentedOutdent' {
+          $context.InIndentedCode = $false
+          $context.IndentedCodeMinimum = 4
+          $context.CanStartIndentedCode = $true
+          $enteredContainer = $false
+          continue
+        }
+        'HiddenIndented' {
+          [void]$visibleLines.Add('')
+          $consumed = $true
+          continue
+        }
+        'Blank' {
+          [void]$visibleLines.Add('')
+          $context.CanStartIndentedCode = $true
+          $consumed = $true
+          continue
+        }
+        'NewFence' {
+          $activeFence = [pscustomobject]@{
+            Character = $classification.Fence.Character
+            Length = $classification.Fence.Length
+            IndentMinimum = $classification.Fence.IndentMinimum
+            IndentMaximum = $classification.Fence.IndentMaximum
+            QuoteDepth = [int]$parsedLine.QuoteDepth
+          }
+          if (Test-MarkdownListMarkerAllowed -Context $context -ParsedLine $parsedLine) {
+            $context.ActiveListContentIndent = [int]$parsedLine.ListContentIndent
+          }
+          [void]$visibleLines.Add('')
+          $consumed = $true
+          continue
+        }
+        'NewIndented' {
+          $context.InIndentedCode = $true
+          $context.IndentedCodeMinimum = [int]$classification.Minimum
+          [void]$visibleLines.Add('')
+          $consumed = $true
+          continue
+        }
+        'Visible' {
+          $commentResult = Remove-MarkdownHtmlComments -Text ([string]$parsedLine.ContainerContent) -InComment $false
+          if ($commentResult.InComment) {
+            $activeHtmlComment = [pscustomobject]@{ QuoteDepth = [int]$parsedLine.QuoteDepth }
+          }
+          $visibleLine = Get-MarkdownVisibleInlineText -Line ([string]$commentResult.Text)
+          $rawAtxHeading = Test-MarkdownAtxHeadingLine -Line ([string]$parsedLine.ContainerContent)
+          if (-not $rawAtxHeading -and (Test-MarkdownAtxHeadingLine -Line $visibleLine)) {
+            $visibleLine = '    ' + $visibleLine
+          }
+          [void]$visibleLines.Add($visibleLine)
+          if ([string]::IsNullOrWhiteSpace($visibleLine)) {
+            $context.CanStartIndentedCode = $true
+          } else {
+            if (Test-MarkdownListMarkerAllowed -Context $context -ParsedLine $parsedLine) {
+              $context.ActiveListContentIndent = [int]$parsedLine.ListContentIndent
+            }
+            $context.CanStartIndentedCode = Test-MarkdownBlockBoundaryLine -Context $context -ParsedLine $parsedLine -VisibleLine $visibleLine
+          }
+          $consumed = $true
           continue
         }
       }
-
-      $closingPattern = '^[ ]{' + $fenceIndentMinimum + ',' + $fenceIndentMaximum + '}' + [regex]::Escape($fenceCharacter) + '{' + $fenceLength + ',}[ \t]*$'
-      if ([regex]::IsMatch($probeLine, $closingPattern)) {
-        $fenceCharacter = $null
-        $fenceLength = 0
-        $fenceIndentMinimum = 0
-        $fenceIndentMaximum = 3
-        $fenceContentIndent = $null
-        $fenceBlockquoteDepth = 0
-      }
-      continue
     }
 
-    if ($inIndentedCode) {
-      if ([string]::IsNullOrWhiteSpace($probeLine)) {
-        $visibleLines += ''
-        $previousLineWasBlank = $true
-        continue
-      }
-      $lineIndent = Get-MarkdownIndentWidth -Line $probeLine
-      if ($blockquoteDepth -eq $indentedCodeBlockquoteDepth -and $lineIndent -ge $indentedCodeMinimum) {
-        $visibleLines += ''
-        $previousLineWasBlank = $false
-        continue
-      }
-      $inIndentedCode = $false
-      $indentedCodeMinimum = 4
-      $indentedCodeBlockquoteDepth = 0
-      $previousLineWasBlank = $true
-      $index--
-      continue
-    }
-
-    if ($null -ne $activeListContentIndent -and $blockquoteDepth -ne $activeListBlockquoteDepth) {
-      $activeListContentIndent = $null
-      $activeListBlockquoteDepth = 0
-    }
-    if ($null -ne $activeListContentIndent -and -not [string]::IsNullOrWhiteSpace($probeLine)) {
-      $lineIndent = Get-MarkdownIndentWidth -Line $probeLine
-      if ($lineIndent -lt [int]$activeListContentIndent) {
-        $activeListContentIndent = $null
-        $activeListBlockquoteDepth = 0
-      }
-    }
-
-    if (-not [string]::IsNullOrWhiteSpace($probeLine)) {
-      $lineIndent = Get-MarkdownIndentWidth -Line $probeLine
-      $indentedCodeThreshold = 4
-      if ($null -ne $activeListContentIndent -and $blockquoteDepth -eq $activeListBlockquoteDepth) {
-        $indentedCodeThreshold = [int]$activeListContentIndent + 4
-      }
-      if ($previousLineWasBlank -and $lineIndent -ge $indentedCodeThreshold) {
-        $inIndentedCode = $true
-        $indentedCodeMinimum = $indentedCodeThreshold
-        $indentedCodeBlockquoteDepth = $blockquoteDepth
-        $visibleLines += ''
-        $previousLineWasBlank = $false
-        continue
-      }
-    }
-
-    $fenceMatch = [regex]::Match($probeLine, '^(?<leading> *)(?:(?<list>[-+*]|\d{1,9}[.)])(?<padding> {1,4}))?(?<marker>\x60{3,}|~{3,})(?<info>.*)$')
-    if ($fenceMatch.Success) {
-      $leadingLength = $fenceMatch.Groups['leading'].Value.Length
-      $listContentIndent = $null
-      $fenceAllowed = $false
-      if ($fenceMatch.Groups['list'].Success) {
-        if ($leadingLength -le 3 -or ($null -ne $activeListContentIndent -and $leadingLength -ge [int]$activeListContentIndent)) {
-          $listContentIndent = $leadingLength + $fenceMatch.Groups['list'].Value.Length + $fenceMatch.Groups['padding'].Value.Length
-          $fenceAllowed = $true
-        }
-      } elseif ($null -ne $activeListContentIndent -and $leadingLength -ge [int]$activeListContentIndent -and $leadingLength -le ([int]$activeListContentIndent + 3)) {
-        $listContentIndent = [int]$activeListContentIndent
-        $fenceAllowed = $true
-      } elseif ($leadingLength -le 3) {
-        $fenceAllowed = $true
-      }
-
-      $marker = $fenceMatch.Groups['marker'].Value
-      $candidateCharacter = $marker.Substring(0, 1)
-      $info = $fenceMatch.Groups['info'].Value
-      if ($fenceAllowed -and ($candidateCharacter -cne ([string][char]0x60) -or $info.IndexOf([char]0x60) -lt 0)) {
-        $fenceCharacter = $candidateCharacter
-        $fenceLength = $marker.Length
-        $fenceBlockquoteDepth = $blockquoteDepth
-        if ($null -ne $listContentIndent) {
-          $fenceIndentMinimum = [int]$listContentIndent
-          $fenceIndentMaximum = $fenceIndentMinimum + 3
-          $fenceContentIndent = $fenceIndentMinimum
-          $activeListContentIndent = $fenceIndentMinimum
-          $activeListBlockquoteDepth = $blockquoteDepth
-        } else {
-          $fenceIndentMinimum = 0
-          $fenceIndentMaximum = 3
-          $fenceContentIndent = $null
-          $activeListContentIndent = $null
-          $activeListBlockquoteDepth = 0
-        }
-        continue
-      }
-    }
-
-    $commentSearchStart = 0
-    while ($true) {
-      $commentStart = $line.IndexOf('<!--', $commentSearchStart, [System.StringComparison]::Ordinal)
-      if ($commentStart -lt 0) {
-        break
-      }
-      $commentEnd = $line.IndexOf('-->', $commentStart + 4, [System.StringComparison]::Ordinal)
-      if ($commentEnd -lt 0) {
-        $line = $line.Substring(0, $commentStart)
-        $inHtmlComment = $true
-        break
-      }
-      $line = $line.Substring(0, $commentStart) + $line.Substring($commentEnd + 3)
-      $commentSearchStart = $commentStart
-    }
-
-    $probeLine = $line
-    $blockquoteDepth = 0
-    while ($true) {
-      $blockquoteMatch = [regex]::Match($probeLine, '^ {0,3}>[ \t]?')
-      if (-not $blockquoteMatch.Success) {
-        break
-      }
-      $probeLine = $probeLine.Substring($blockquoteMatch.Length)
-      $blockquoteDepth++
-    }
-
-    $listItemMatch = [regex]::Match($probeLine, '^(?<leading> *)(?<list>[-+*]|\d{1,9}[.)])(?<padding> {1,4})(?<content>.*)$')
-    if ($listItemMatch.Success) {
-      $leadingLength = $listItemMatch.Groups['leading'].Value.Length
-      if ($leadingLength -le 3 -or ($null -ne $activeListContentIndent -and $leadingLength -ge [int]$activeListContentIndent)) {
-        $activeListContentIndent = $leadingLength + $listItemMatch.Groups['list'].Value.Length + $listItemMatch.Groups['padding'].Value.Length
-        $activeListBlockquoteDepth = $blockquoteDepth
-      }
-    }
-
-    $visibleLines += $line
-    $previousLineWasBlank = [string]::IsNullOrWhiteSpace($probeLine)
+    $previousQuoteDepth = [int]$parsedLine.QuoteDepth
+    $hasPreviousLine = $true
   }
 
-  return ($visibleLines -join "`n")
+  return (@($visibleLines) -join "`n")
 }
 
 function Test-RequiredEmptyOverlayTable {

@@ -25,6 +25,8 @@ external_action: none
 
 ## 安全边界
 
-- 自动处理只覆盖本地文件、分析、报告与草稿；默认保持 `user_approved: false`、`external_action: none`。
+- 自动处理只覆盖本地文件、分析、报告与草稿；默认值如下：
+- `user_approved: false`
+- `external_action: none`
 - 发送、发布、花费、联系、介绍、报价或撮合都必须停在明确的人工检查点。
 - 数据缺失或工具失败记为“未知”或 `null`，不能写成 0；`identity_pending: true` 的输入必须排除。
