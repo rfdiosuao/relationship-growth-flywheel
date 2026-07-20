@@ -57,11 +57,17 @@ $expectedOverlayPaths = @(
   ($overlayPrefix + '/' + $contentDraftsName + '/README.md')
 )
 $overlayRoot = Join-Path $extensionRoot ($overlayPrefix.Replace('/', '\'))
+$overlayFullPath = [System.IO.Path]::GetFullPath($overlayRoot).TrimEnd('\', '/')
+$overlayPathPrefix = $overlayFullPath + [System.IO.Path]::DirectorySeparatorChar
 $loopInputHeading = (([char]0x8F93) + ([char]0x5165) + ([char]0x8303) + ([char]0x56F4))
 $loopStepsHeading = (([char]0x5FAA) + ([char]0x73AF) + ([char]0x6B65) + ([char]0x9AA4))
 $loopSelfCheckHeading = (([char]0x81EA) + ([char]0x68C0))
 $loopStopHeading = (([char]0x505C) + ([char]0x6B62) + ([char]0x6761) + ([char]0x4EF6))
 $loopHumanGateHeading = (([char]0x4EBA) + ([char]0x5DE5) + ([char]0x68C0) + ([char]0x67E5) + ([char]0x70B9))
+$themeTableHeading = ('"\u4e3b\u9898\u8868"' | ConvertFrom-Json)
+$opportunityTableHeading = ('"\u673a\u4f1a\u8868"' | ConvertFrom-Json)
+$themeTableHeader = ('"| \u4e3b\u9898 ID | \u4e3b\u9898 | \u4fe1\u53f7\u6458\u8981 | \u6765\u6e90\u8303\u56f4 | \u8bc1\u636e\u5f15\u7528 | \u7f6e\u4fe1\u5ea6 | \u8eab\u4efd\u5f85\u786e\u8ba4 |"' | ConvertFrom-Json)
+$opportunityTableHeader = ('"| \u673a\u4f1a ID | \u4e3b\u9898 | \u76ee\u6807\u8bfb\u8005 | \u5185\u5bb9\u89d2\u5ea6 | \u4e8b\u5b9e\u4f9d\u636e | \u5f85\u9a8c\u8bc1\u5047\u8bbe | \u8bc1\u636e\u5f15\u7528 | \u7f6e\u4fe1\u5ea6 | \u4e0b\u4e00\u6b65 |"' | ConvertFrom-Json)
 $draftNamingToken = ('C001-' + ([char]0x4E3B) + ([char]0x9898) + ([char]0x77ED) + ([char]0x540D) + '.md')
 $verifiedFactsHeading = (([char]0x5DF2) + ([char]0x6838) + ([char]0x5B9E) + ([char]0x4E8B) + ([char]0x5B9E))
 $hypothesesHeading = (([char]0x5F85) + ([char]0x9A8C) + ([char]0x8BC1) + ([char]0x5047) + ([char]0x8BBE))
@@ -211,6 +217,61 @@ function Read-Utf8Document {
   }
 }
 
+function Get-ReparseAwareTreeEntries {
+  param([string]$TreeRoot)
+
+  $entries = @()
+  $rootItem = Get-Item -LiteralPath $TreeRoot -Force -ErrorAction SilentlyContinue
+  if ($null -eq $rootItem -or -not $rootItem.PSIsContainer) {
+    return $entries
+  }
+  if (($rootItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+    return $entries
+  }
+
+  $pending = New-Object 'System.Collections.Generic.Stack[string]'
+  $pending.Push($rootItem.FullName)
+  while ($pending.Count -gt 0) {
+    $current = $pending.Pop()
+    try {
+      $children = @(Get-ChildItem -LiteralPath $current -Force -ErrorAction Stop)
+    }
+    catch {
+      if ($current -ieq $rootFullPath) {
+        $relative = '.'
+      } else {
+        $relative = $current.Substring($rootPrefix.Length).Replace('\', '/')
+      }
+      Add-Issue "Cannot enumerate public package tree: $relative"
+      continue
+    }
+
+    foreach ($child in $children) {
+      $childFullPath = [System.IO.Path]::GetFullPath($child.FullName)
+      if (($child.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+        if ($childFullPath -ieq $extensionFullPath) {
+          $relative = '.'
+          Add-Issue "Extension tree contains a reparse point: $relative"
+        } elseif ($childFullPath.StartsWith($extensionPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+          $relative = $childFullPath.Substring($extensionPrefix.Length).Replace('\', '/')
+          Add-Issue "Extension tree contains a reparse point: $relative"
+        } else {
+          $relative = $childFullPath.Substring($rootPrefix.Length).Replace('\', '/')
+          Add-Issue "Public package tree contains a reparse point: $relative"
+        }
+        continue
+      }
+
+      $entries += $child
+      if ($child.PSIsContainer) {
+        $pending.Push($childFullPath)
+      }
+    }
+  }
+
+  return $entries
+}
+
 function Get-OverlayFrontmatter {
   param(
     [string]$Content,
@@ -239,16 +300,16 @@ function Get-OverlayFrontmatter {
     return $null
   }
 
-  $fields = @{}
+  $fields = New-Object 'System.Collections.Generic.Dictionary[string,string]' -ArgumentList ([System.StringComparer]::Ordinal)
   for ($index = 1; $index -lt $closingIndex; $index++) {
     $line = [string]$lines[$index]
     if ([string]::IsNullOrWhiteSpace($line)) {
       continue
     }
 
-    $match = [regex]::Match($line, '^(?<name>[A-Za-z_][A-Za-z0-9_]*):[ \t]*(?<value>.*?)[ \t]*$')
+    $match = [regex]::Match($line, '^(?<name>[A-Za-z_][A-Za-z0-9_]*):(?: (?<value>.*))?$')
     if (-not $match.Success) {
-      Add-Issue "Invalid overlay frontmatter line in ${Label}: $line"
+      Add-Issue "Invalid overlay frontmatter syntax in ${Label}: $line"
       continue
     }
 
@@ -265,7 +326,7 @@ function Get-OverlayFrontmatter {
 
 function Test-OverlayFrontmatterField {
   param(
-    [hashtable]$Fields,
+    [object]$Fields,
     [string]$Name,
     [string]$Expected,
     [string]$Label
@@ -279,7 +340,7 @@ function Test-OverlayFrontmatterField {
     return
   }
   if ([string]$Fields[$Name] -cne $Expected) {
-    Add-Issue "Overlay frontmatter field mismatch: $Name in $Label"
+    Add-Issue "Invalid overlay frontmatter value shape: $Name in $Label"
   }
 }
 
@@ -293,49 +354,259 @@ function Test-OverlaySafetyFields {
     return
   }
 
-  foreach ($match in [regex]::Matches($Content, '(?im)^[ \t]*user_approved:[ \t]*(?<value>[^\r\n]*?)[ \t]*$')) {
-    if ($match.Groups['value'].Value -cne 'false') {
-      Add-Issue "Overlay template must keep user_approved false: $Label"
+  $contracts = @(
+    [pscustomobject]@{
+      Name = 'user_approved'
+      SafeValue = 'false'
+      Message = "Overlay template must keep user_approved false: $Label"
+    },
+    [pscustomobject]@{
+      Name = 'external_action'
+      SafeValue = 'none'
+      Message = "Overlay template must keep external_action none: $Label"
     }
-  }
-  foreach ($match in [regex]::Matches($Content, '(?im)^[ \t]*external_action:[ \t]*(?<value>[^\r\n]*?)[ \t]*$')) {
-    if ($match.Groups['value'].Value -cne 'none') {
-      Add-Issue "Overlay template must keep external_action none: $Label"
+  )
+  $safeSuffixPattern = '(?=[ \t]*(?:\||\r?\n|\z)|[\x22\x27\x60)\]}]|-->|(?:\u3001|\u3002|\uFF0C|\uFF1B)[ \t]*(?:\||\r?\n|\z))'
+  foreach ($contract in $contracts) {
+    $assignmentPattern = '(?i:(?<![A-Za-z0-9_])(?<keyQuote>[\x22\x27]?)' + [regex]::Escape($contract.Name) + '\k<keyQuote>)[ \t]*:[ \t]*'
+    foreach ($match in [regex]::Matches($Content, $assignmentPattern)) {
+      $remaining = $Content.Substring($match.Index + $match.Length)
+      $safePattern = '^' + [regex]::Escape($contract.SafeValue) + $safeSuffixPattern
+      if (-not [regex]::IsMatch($remaining, $safePattern)) {
+        Add-Issue $contract.Message
+        break
+      }
     }
   }
 }
 
-function Test-EmptyOverlayTable {
+function Get-VisibleMarkdownContent {
+  param([string]$Content)
+
+  if ($null -eq $Content) {
+    return $null
+  }
+
+  $lines = $Content.Split([char]0x0A)
+  $visibleLines = @()
+  $inHtmlComment = $false
+  $fenceCharacter = $null
+  $fenceLength = 0
+  $fenceIndentMinimum = 0
+  $fenceIndentMaximum = 3
+  $fenceContentIndent = $null
+  $fenceBlockquoteDepth = 0
+  $activeListContentIndent = $null
+  $activeListBlockquoteDepth = 0
+
+  for ($index = 0; $index -lt $lines.Count; $index++) {
+    $line = [string]$lines[$index]
+    if ($null -eq $fenceCharacter -and $inHtmlComment) {
+      $commentEnd = $line.IndexOf('-->', [System.StringComparison]::Ordinal)
+      if ($commentEnd -lt 0) {
+        $visibleLines += ''
+        continue
+      }
+      $line = $line.Substring($commentEnd + 3)
+      $inHtmlComment = $false
+    }
+
+    $probeLine = $line
+    $blockquoteDepth = 0
+    while ($true) {
+      $blockquoteMatch = [regex]::Match($probeLine, '^ {0,3}>[ \t]?')
+      if (-not $blockquoteMatch.Success) {
+        break
+      }
+      $probeLine = $probeLine.Substring($blockquoteMatch.Length)
+      $blockquoteDepth++
+    }
+
+    if ($null -ne $fenceCharacter) {
+      if ($blockquoteDepth -lt $fenceBlockquoteDepth) {
+        $fenceCharacter = $null
+        $fenceLength = 0
+        $fenceIndentMinimum = 0
+        $fenceIndentMaximum = 3
+        $fenceContentIndent = $null
+        $fenceBlockquoteDepth = 0
+        $activeListContentIndent = $null
+        $activeListBlockquoteDepth = 0
+        $index--
+        continue
+      }
+
+      if ($null -ne $fenceContentIndent -and -not [string]::IsNullOrWhiteSpace($probeLine)) {
+        $lineIndent = [regex]::Match($probeLine, '^ *').Value.Length
+        if ($lineIndent -lt [int]$fenceContentIndent) {
+          $fenceCharacter = $null
+          $fenceLength = 0
+          $fenceIndentMinimum = 0
+          $fenceIndentMaximum = 3
+          $fenceContentIndent = $null
+          $fenceBlockquoteDepth = 0
+          $activeListContentIndent = $null
+          $activeListBlockquoteDepth = 0
+          $index--
+          continue
+        }
+      }
+
+      $closingPattern = '^[ ]{' + $fenceIndentMinimum + ',' + $fenceIndentMaximum + '}' + [regex]::Escape($fenceCharacter) + '{' + $fenceLength + ',}[ \t]*$'
+      if ([regex]::IsMatch($probeLine, $closingPattern)) {
+        $fenceCharacter = $null
+        $fenceLength = 0
+        $fenceIndentMinimum = 0
+        $fenceIndentMaximum = 3
+        $fenceContentIndent = $null
+        $fenceBlockquoteDepth = 0
+      }
+      continue
+    }
+
+    if ($null -ne $activeListContentIndent -and $blockquoteDepth -ne $activeListBlockquoteDepth) {
+      $activeListContentIndent = $null
+      $activeListBlockquoteDepth = 0
+    }
+    if ($null -ne $activeListContentIndent -and -not [string]::IsNullOrWhiteSpace($probeLine)) {
+      $lineIndent = [regex]::Match($probeLine, '^ *').Value.Length
+      if ($lineIndent -lt [int]$activeListContentIndent) {
+        $activeListContentIndent = $null
+        $activeListBlockquoteDepth = 0
+      }
+    }
+
+    $fenceMatch = [regex]::Match($probeLine, '^(?<leading> *)(?:(?<list>[-+*]|\d{1,9}[.)])(?<padding> {1,4}))?(?<marker>\x60{3,}|~{3,})(?<info>.*)$')
+    if ($fenceMatch.Success) {
+      $leadingLength = $fenceMatch.Groups['leading'].Value.Length
+      $listContentIndent = $null
+      $fenceAllowed = $false
+      if ($fenceMatch.Groups['list'].Success) {
+        if ($leadingLength -le 3 -or ($null -ne $activeListContentIndent -and $leadingLength -ge [int]$activeListContentIndent)) {
+          $listContentIndent = $leadingLength + $fenceMatch.Groups['list'].Value.Length + $fenceMatch.Groups['padding'].Value.Length
+          $fenceAllowed = $true
+        }
+      } elseif ($null -ne $activeListContentIndent -and $leadingLength -ge [int]$activeListContentIndent -and $leadingLength -le ([int]$activeListContentIndent + 3)) {
+        $listContentIndent = [int]$activeListContentIndent
+        $fenceAllowed = $true
+      } elseif ($leadingLength -le 3) {
+        $fenceAllowed = $true
+      }
+
+      $marker = $fenceMatch.Groups['marker'].Value
+      $candidateCharacter = $marker.Substring(0, 1)
+      $info = $fenceMatch.Groups['info'].Value
+      if ($fenceAllowed -and ($candidateCharacter -cne ([string][char]0x60) -or $info.IndexOf([char]0x60) -lt 0)) {
+        $fenceCharacter = $candidateCharacter
+        $fenceLength = $marker.Length
+        $fenceBlockquoteDepth = $blockquoteDepth
+        if ($null -ne $listContentIndent) {
+          $fenceIndentMinimum = [int]$listContentIndent
+          $fenceIndentMaximum = $fenceIndentMinimum + 3
+          $fenceContentIndent = $fenceIndentMinimum
+          $activeListContentIndent = $fenceIndentMinimum
+          $activeListBlockquoteDepth = $blockquoteDepth
+        } else {
+          $fenceIndentMinimum = 0
+          $fenceIndentMaximum = 3
+          $fenceContentIndent = $null
+          $activeListContentIndent = $null
+          $activeListBlockquoteDepth = 0
+        }
+        continue
+      }
+    }
+
+    $commentSearchStart = 0
+    while ($true) {
+      $commentStart = $line.IndexOf('<!--', $commentSearchStart, [System.StringComparison]::Ordinal)
+      if ($commentStart -lt 0) {
+        break
+      }
+      $commentEnd = $line.IndexOf('-->', $commentStart + 4, [System.StringComparison]::Ordinal)
+      if ($commentEnd -lt 0) {
+        $line = $line.Substring(0, $commentStart)
+        $inHtmlComment = $true
+        break
+      }
+      $line = $line.Substring(0, $commentStart) + $line.Substring($commentEnd + 3)
+      $commentSearchStart = $commentStart
+    }
+
+    $probeLine = $line
+    $blockquoteDepth = 0
+    while ($true) {
+      $blockquoteMatch = [regex]::Match($probeLine, '^ {0,3}>[ \t]?')
+      if (-not $blockquoteMatch.Success) {
+        break
+      }
+      $probeLine = $probeLine.Substring($blockquoteMatch.Length)
+      $blockquoteDepth++
+    }
+
+    $listItemMatch = [regex]::Match($probeLine, '^(?<leading> *)(?<list>[-+*]|\d{1,9}[.)])(?<padding> {1,4})(?<content>.*)$')
+    if ($listItemMatch.Success) {
+      $leadingLength = $listItemMatch.Groups['leading'].Value.Length
+      if ($leadingLength -le 3 -or ($null -ne $activeListContentIndent -and $leadingLength -ge [int]$activeListContentIndent)) {
+        $activeListContentIndent = $leadingLength + $listItemMatch.Groups['list'].Value.Length + $listItemMatch.Groups['padding'].Value.Length
+        $activeListBlockquoteDepth = $blockquoteDepth
+      }
+    }
+
+    $visibleLines += $line
+  }
+
+  return ($visibleLines -join "`n")
+}
+
+function Test-RequiredEmptyOverlayTable {
   param(
     [string]$Content,
-    [string]$Label
+    [string]$Label,
+    [string]$Heading,
+    [string]$ExpectedHeader
   )
 
   if ($null -eq $Content) {
     return
   }
 
-  $lines = $Content.Split([char]0x0A)
-  $tableFound = $false
-  for ($index = 0; $index -lt ($lines.Count - 1); $index++) {
-    $header = [string]$lines[$index]
-    $separator = [string]$lines[$index + 1]
-    if (-not [regex]::IsMatch($header, '^[ \t]*\|.*\|[ \t]*$')) {
-      continue
-    }
-    if (-not [regex]::IsMatch($separator, '^[ \t]*\|(?:[ \t]*:?-{3,}:?[ \t]*\|)+[ \t]*$')) {
-      continue
-    }
-
-    $tableFound = $true
-    if (($index + 2) -lt $lines.Count -and [regex]::IsMatch([string]$lines[$index + 2], '^[ \t]*\|.*\|[ \t]*$')) {
-      Add-Issue "Overlay table must be empty: $Label"
-    }
-    break
+  $section = Get-MarkdownSectionBody -Content $Content -Label $Label -Heading $Heading
+  if ($null -eq $section) {
+    return
   }
 
-  if (-not $tableFound) {
-    Add-Issue "Missing empty overlay table: $Label"
+  $lines = $section.Split([char]0x0A)
+  $headerIndexes = @()
+  for ($index = 0; $index -lt $lines.Count; $index++) {
+    if ([string]$lines[$index] -ceq $ExpectedHeader) {
+      $headerIndexes += $index
+    }
+  }
+  if ($headerIndexes.Count -eq 0) {
+    Add-Issue "Missing required overlay table: $Label"
+    return
+  }
+  if ($headerIndexes.Count -gt 1) {
+    Add-Issue "Duplicate required overlay table: $Label"
+    return
+  }
+
+  $headerIndex = [int]$headerIndexes[0]
+  $columnCount = $ExpectedHeader.Split([char]0x7C).Count - 2
+  $separatorCells = @()
+  for ($columnIndex = 0; $columnIndex -lt $columnCount; $columnIndex++) {
+    $separatorCells += '---'
+  }
+  $expectedSeparator = '| ' + ($separatorCells -join ' | ') + ' |'
+  if (($headerIndex + 1) -ge $lines.Count -or [string]$lines[$headerIndex + 1] -cne $expectedSeparator) {
+    Add-Issue "Invalid required overlay table separator: $Label"
+    return
+  }
+
+  $dataIndex = $headerIndex + 2
+  if ($dataIndex -lt $lines.Count -and ([string]$lines[$dataIndex]).IndexOf([char]0x7C) -ge 0) {
+    Add-Issue "Overlay table must be empty: $Label"
   }
 }
 
@@ -755,6 +1026,18 @@ foreach ($path in @($rootFullPath, $extensionsRoot, $extensionFullPath)) {
   }
 }
 
+$publicTreeEntries = @(Get-ReparseAwareTreeEntries -TreeRoot $rootFullPath)
+$extensionTreeEntries = @($publicTreeEntries | Where-Object {
+  $_.FullName.StartsWith($extensionPrefix, [System.StringComparison]::OrdinalIgnoreCase)
+})
+$safeExtensionFiles = New-Object 'System.Collections.Generic.Dictionary[string,bool]' -ArgumentList ([System.StringComparer]::OrdinalIgnoreCase)
+foreach ($extensionFile in @($extensionTreeEntries | Where-Object { -not $_.PSIsContainer })) {
+  $safeExtensionFiles[$extensionFile.FullName] = $true
+}
+$overlayTreeFiles = @($extensionTreeEntries | Where-Object {
+  -not $_.PSIsContainer -and $_.FullName.StartsWith($overlayPathPrefix, [System.StringComparison]::OrdinalIgnoreCase)
+})
+
 $manifest = $null
 if (-not $extensionPathSafe) {
 } else {
@@ -946,7 +1229,7 @@ if ($null -ne $manifest) {
   if (-not (Test-Path -LiteralPath $extensionFullPath -PathType Container)) {
     Add-Issue 'Extension root is missing'
   } else {
-    foreach ($file in @(Get-ChildItem -LiteralPath $extensionFullPath -Recurse -Force -File)) {
+    foreach ($file in @($extensionTreeEntries | Where-Object { -not $_.PSIsContainer })) {
       $relative = $file.FullName.Substring($extensionPrefix.Length).Replace('\', '/')
       $actualLeafSet[$relative] = $true
     }
@@ -965,17 +1248,14 @@ if ($null -ne $manifest) {
 }
 
 if ($extensionPathSafe) {
-  $ownedContextPath = Join-Path $overlayRoot '.agents\product-marketing.md'
-  if (Test-Path -LiteralPath $ownedContextPath) {
-    Add-Issue 'Overlay must not own .agents/product-marketing.md'
-  }
-
-  if (Test-Path -LiteralPath $overlayRoot -PathType Container) {
-    foreach ($overlayFile in @(Get-ChildItem -LiteralPath $overlayRoot -Recurse -Force -File)) {
-      $relative = $overlayFile.FullName.Substring($extensionPrefix.Length).Replace('\', '/')
-      $content = Read-Utf8Document -Path $overlayFile.FullName -Label $relative
-      Test-OverlaySafetyFields -Content $content -Label $relative
+  $ownedContextRelative = $overlayPrefix + '/.agents/product-marketing.md'
+  foreach ($overlayFile in $overlayTreeFiles) {
+    $relative = $overlayFile.FullName.Substring($extensionPrefix.Length).Replace('\', '/')
+    if ($relative -ceq $ownedContextRelative) {
+      Add-Issue 'Overlay must not own .agents/product-marketing.md'
     }
+    $content = Read-Utf8Document -Path $overlayFile.FullName -Label $relative
+    Test-OverlaySafetyFields -Content $content -Label $relative
   }
 
   $overlaySpecs = @(
@@ -1004,6 +1284,8 @@ if ($extensionPathSafe) {
     [pscustomobject]@{
       Relative = $expectedOverlayPaths[2]
       Kind = 'empty-table'
+      TableHeading = $themeTableHeading
+      TableHeader = $themeTableHeader
       Fields = [ordered]@{
         tags = $overlayTagValue
         source_scope = ''
@@ -1019,6 +1301,8 @@ if ($extensionPathSafe) {
     [pscustomobject]@{
       Relative = $expectedOverlayPaths[3]
       Kind = 'empty-table'
+      TableHeading = $opportunityTableHeading
+      TableHeader = $opportunityTableHeader
       Fields = [ordered]@{
         tags = $overlayTagValue
         source_scope = ''
@@ -1061,13 +1345,24 @@ if ($extensionPathSafe) {
   )
 
   foreach ($spec in $overlaySpecs) {
-    $overlayPath = Join-Path $extensionRoot ($spec.Relative.Replace('/', '\'))
+    $overlayPath = [System.IO.Path]::GetFullPath((Join-Path $extensionRoot ($spec.Relative.Replace('/', '\'))))
+    if (-not $safeExtensionFiles.ContainsKey($overlayPath)) {
+      continue
+    }
     $content = Read-Utf8Document -Path $overlayPath -Label $spec.Relative
     if ($null -eq $content) {
       continue
     }
+    $visibleContent = Get-VisibleMarkdownContent -Content $content
 
     $fields = Get-OverlayFrontmatter -Content $content -Label $spec.Relative
+    if ($null -ne $fields) {
+      foreach ($actualFieldName in $fields.Keys) {
+        if (-not (@($spec.Fields.Keys) -ccontains [string]$actualFieldName)) {
+          Add-Issue "Unknown overlay frontmatter field: $actualFieldName in $($spec.Relative)"
+        }
+      }
+    }
     foreach ($fieldName in $spec.Fields.Keys) {
       Test-OverlayFrontmatterField -Fields $fields -Name $fieldName -Expected ([string]$spec.Fields[$fieldName]) -Label $spec.Relative
     }
@@ -1079,47 +1374,46 @@ if ($extensionPathSafe) {
     if (-not $hasCoreTarget) {
       $hasCoreTarget = $content.IndexOf($coreDemandDirectoryName, [System.StringComparison]::Ordinal) -ge 0
     }
-    $hasConfidenceAssignment = [regex]::IsMatch($content, '(?im)^[ \t]*(?:core_(?:person|demand)_)?confidence[ \t]*:[^\r\n]+$')
-    if ($hasCoreTarget -and $hasConfidenceAssignment) {
-      Add-Issue "Overlay must not rewrite core confidence: $($spec.Relative)"
+    if ($hasCoreTarget) {
+      Add-Issue "Overlay must not reference core person or demand paths: $($spec.Relative)"
     }
 
     switch ($spec.Kind) {
       'root-readme' {
-        $hasContextPath = $content.IndexOf('.agents/product-marketing.md', [System.StringComparison]::Ordinal) -ge 0
-        $hasAuthority = $content.IndexOf('authoritative context', [System.StringComparison]::OrdinalIgnoreCase) -ge 0
+        $hasContextPath = $visibleContent.IndexOf('.agents/product-marketing.md', [System.StringComparison]::Ordinal) -ge 0
+        $hasAuthority = $visibleContent.IndexOf('authoritative context', [System.StringComparison]::OrdinalIgnoreCase) -ge 0
         if (-not $hasContextPath -or -not $hasAuthority) {
           Add-Issue 'Overlay README missing contract: authoritative context'
         }
-        if ($content.IndexOf('visible mirror', [System.StringComparison]::OrdinalIgnoreCase) -lt 0) {
+        if ($visibleContent.IndexOf('visible mirror', [System.StringComparison]::OrdinalIgnoreCase) -lt 0) {
           Add-Issue 'Overlay README missing contract: visible mirror'
         }
-        if ($content.IndexOf('downstream aggregation rule', [System.StringComparison]::OrdinalIgnoreCase) -lt 0 -or $content.IndexOf('confidence_scheme: marketing-v1', [System.StringComparison]::Ordinal) -lt 0) {
+        if ($visibleContent.IndexOf('downstream aggregation rule', [System.StringComparison]::OrdinalIgnoreCase) -lt 0 -or $visibleContent.IndexOf('confidence_scheme: marketing-v1', [System.StringComparison]::Ordinal) -lt 0) {
           Add-Issue 'Overlay README missing contract: downstream confidence scheme'
         }
-        if ($content.IndexOf('does not overwrite core confidence', [System.StringComparison]::OrdinalIgnoreCase) -lt 0) {
+        if ($visibleContent.IndexOf('does not overwrite core confidence', [System.StringComparison]::OrdinalIgnoreCase) -lt 0) {
           Add-Issue 'Overlay README missing contract: core confidence isolation'
         }
-        if ($content.IndexOf('optional and removable', [System.StringComparison]::OrdinalIgnoreCase) -lt 0) {
+        if ($visibleContent.IndexOf('optional and removable', [System.StringComparison]::OrdinalIgnoreCase) -lt 0) {
           Add-Issue 'Overlay README missing contract: optional removal'
         }
       }
       'product-summary' {
-        if ($content.IndexOf('.agents/product-marketing.md', [System.StringComparison]::Ordinal) -lt 0 -or $content.IndexOf('visible mirror', [System.StringComparison]::OrdinalIgnoreCase) -lt 0) {
+        if ($visibleContent.IndexOf('.agents/product-marketing.md', [System.StringComparison]::Ordinal) -lt 0 -or $visibleContent.IndexOf('visible mirror', [System.StringComparison]::OrdinalIgnoreCase) -lt 0) {
           Add-Issue 'Overlay product summary must remain an authoritative-context mirror'
         }
       }
       'empty-table' {
-        Test-EmptyOverlayTable -Content $content -Label $spec.Relative
-        if ($content.IndexOf('input_policy: exclude_identity_pending_true', [System.StringComparison]::Ordinal) -lt 0) {
+        Test-RequiredEmptyOverlayTable -Content $visibleContent -Label $spec.Relative -Heading $spec.TableHeading -ExpectedHeader $spec.TableHeader
+        if ($visibleContent.IndexOf('input_policy: exclude_identity_pending_true', [System.StringComparison]::Ordinal) -lt 0) {
           Add-Issue "Overlay page missing identity exclusion policy: $($spec.Relative)"
         }
-        if ($content.IndexOf('missing_data: unknown_or_null', [System.StringComparison]::Ordinal) -lt 0) {
+        if ($visibleContent.IndexOf('missing_data: unknown_or_null', [System.StringComparison]::Ordinal) -lt 0) {
           Add-Issue "Overlay page missing unknown-data policy: $($spec.Relative)"
         }
       }
       'growth-loop' {
-        $headings = @(Get-MarkdownHeadings -Content $content)
+        $headings = @(Get-MarkdownHeadings -Content $visibleContent)
         foreach ($requiredHeading in @($loopInputHeading, $loopStepsHeading, $loopSelfCheckHeading, $loopStopHeading, $loopHumanGateHeading, 'Changelog')) {
           $headingMatches = @($headings | Where-Object { $_.Text -ceq $requiredHeading })
           if ($headingMatches.Count -eq 0) {
@@ -1129,16 +1423,16 @@ if ($extensionPathSafe) {
           }
         }
         foreach ($token in @('check_cadence:', 'acts_when:', 'self_check:', 'stop_on_error:', 'manual_kill_switch:', 'human_gate:', 'output: local_report_or_draft')) {
-          if ($content.IndexOf($token, [System.StringComparison]::Ordinal) -lt 0) {
+          if ($visibleContent.IndexOf($token, [System.StringComparison]::Ordinal) -lt 0) {
             Add-Issue "Growth loop missing plan contract: $token"
           }
         }
       }
       'draft-readme' {
-        if ($content.IndexOf($draftNamingToken, [System.StringComparison]::Ordinal) -lt 0) {
+        if ($visibleContent.IndexOf($draftNamingToken, [System.StringComparison]::Ordinal) -lt 0) {
           Add-Issue 'Overlay draft README missing naming contract'
         }
-        $headings = @(Get-MarkdownHeadings -Content $content)
+        $headings = @(Get-MarkdownHeadings -Content $visibleContent)
         foreach ($requiredHeading in @($verifiedFactsHeading, $hypothesesHeading)) {
           if (@($headings | Where-Object { $_.Text -ceq $requiredHeading }).Count -eq 0) {
             Add-Issue "Overlay draft README missing fact-hypothesis heading: $requiredHeading"
@@ -1153,12 +1447,17 @@ $extensionReadmePath = Join-Path $extensionRoot 'README.md'
 $installGuidePath = Join-Path $extensionRoot $installGuideName
 $sourceProvenancePath = Join-Path $root 'source-provenance.md'
 $noticePath = Join-Path $root 'NOTICE.md'
+$extensionReadme = $null
+$installGuide = $null
 if ($extensionPathSafe) {
-  $extensionReadme = Read-Utf8Document -Path $extensionReadmePath -Label 'extension README'
-  $installGuide = Read-Utf8Document -Path $installGuidePath -Label 'install guide'
-} else {
-  $extensionReadme = $null
-  $installGuide = $null
+  $extensionReadmeFullPath = [System.IO.Path]::GetFullPath($extensionReadmePath)
+  $installGuideFullPath = [System.IO.Path]::GetFullPath($installGuidePath)
+  if ($safeExtensionFiles.ContainsKey($extensionReadmeFullPath)) {
+    $extensionReadme = Read-Utf8Document -Path $extensionReadmeFullPath -Label 'extension README'
+  }
+  if ($safeExtensionFiles.ContainsKey($installGuideFullPath)) {
+    $installGuide = Read-Utf8Document -Path $installGuideFullPath -Label 'install guide'
+  }
 }
 $sourceProvenance = Read-Utf8Document -Path $sourceProvenancePath -Label 'source-provenance.md'
 $notice = Read-Utf8Document -Path $noticePath -Label 'NOTICE.md'
@@ -1254,7 +1553,7 @@ if ($null -ne $installGuide) {
 
 $redistributed = @{}
 if ($extensionPathSafe) {
-  foreach ($item in @(Get-ChildItem -LiteralPath $rootFullPath -Recurse -Force)) {
+  foreach ($item in $publicTreeEntries) {
     $relative = $item.FullName.Substring($rootPrefix.Length).Replace('\', '/')
     $segments = @($relative -split '/')
     $hasSkillPath = $false
@@ -1289,7 +1588,11 @@ foreach ($vaultContainerName in @('starter-vault', 'example-vault')) {
     continue
   }
 
-  foreach ($vaultItem in @(Get-ChildItem -LiteralPath $vaultContainer -Recurse -Force)) {
+  $vaultFullPath = [System.IO.Path]::GetFullPath($vaultContainer).TrimEnd('\', '/')
+  $vaultPrefix = $vaultFullPath + [System.IO.Path]::DirectorySeparatorChar
+  foreach ($vaultItem in @($publicTreeEntries | Where-Object {
+    $_.FullName.StartsWith($vaultPrefix, [System.StringComparison]::OrdinalIgnoreCase)
+  })) {
     $hasEnhancementName = $vaultItem.Name -ceq $enhancementDirectoryName
     if (-not $vaultItem.PSIsContainer -and $vaultItem.BaseName -ceq $enhancementDirectoryName) {
       $hasEnhancementName = $true
