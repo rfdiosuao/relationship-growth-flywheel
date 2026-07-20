@@ -368,9 +368,27 @@ function Test-OverlaySafetyFields {
   )
   $safeSuffixPattern = '(?=[ \t]*(?:\||\r?\n|\z)|[\x22\x27\x60)\]}]|-->|(?:\u3001|\u3002|\uFF0C|\uFF1B)[ \t]*(?:\||\r?\n|\z))'
   foreach ($contract in $contracts) {
+    $normalizedContent = $Content
+    $keyPattern = [regex]::Escape($contract.Name)
+    $wrapperPatterns = @(
+      ('\[[ \t]*' + $keyPattern + '[ \t]*\]\([^\r\n)]*\)'),
+      ('\[[ \t]*' + $keyPattern + '[ \t]*\]\[[^\r\n\]]*\]'),
+      ('\[[ \t]*' + $keyPattern + '[ \t]*\]'),
+      ('(?<codeTicks>\x60+)[ \t]*' + $keyPattern + '[ \t]*\k<codeTicks>'),
+      ('\*\*[ \t]*' + $keyPattern + '[ \t]*\*\*'),
+      ('__[ \t]*' + $keyPattern + '[ \t]*__'),
+      ('\*[ \t]*' + $keyPattern + '[ \t]*\*'),
+      ('(?<![A-Za-z0-9_])_[ \t]*' + $keyPattern + '[ \t]*_(?![A-Za-z0-9_])')
+    )
+    for ($pass = 0; $pass -lt 3; $pass++) {
+      foreach ($wrapperPattern in $wrapperPatterns) {
+        $normalizedContent = [regex]::Replace($normalizedContent, $wrapperPattern, $contract.Name, [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+      }
+    }
+
     $assignmentPattern = '(?i:(?<![A-Za-z0-9_])(?<keyQuote>[\x22\x27]?)' + [regex]::Escape($contract.Name) + '\k<keyQuote>)[ \t]*:[ \t]*'
-    foreach ($match in [regex]::Matches($Content, $assignmentPattern)) {
-      $remaining = $Content.Substring($match.Index + $match.Length)
+    foreach ($match in [regex]::Matches($normalizedContent, $assignmentPattern)) {
+      $remaining = $normalizedContent.Substring($match.Index + $match.Length)
       $safePattern = '^' + [regex]::Escape($contract.SafeValue) + $safeSuffixPattern
       if (-not [regex]::IsMatch($remaining, $safePattern)) {
         Add-Issue $contract.Message
@@ -378,6 +396,24 @@ function Test-OverlaySafetyFields {
       }
     }
   }
+}
+
+function Get-MarkdownIndentWidth {
+  param([string]$Line)
+
+  $width = 0
+  foreach ($character in $Line.ToCharArray()) {
+    if ($character -ceq [char]0x20) {
+      $width++
+      continue
+    }
+    if ($character -ceq [char]0x09) {
+      $width += 4 - ($width % 4)
+      continue
+    }
+    break
+  }
+  return $width
 }
 
 function Get-VisibleMarkdownContent {
@@ -398,6 +434,10 @@ function Get-VisibleMarkdownContent {
   $fenceBlockquoteDepth = 0
   $activeListContentIndent = $null
   $activeListBlockquoteDepth = 0
+  $inIndentedCode = $false
+  $indentedCodeMinimum = 4
+  $indentedCodeBlockquoteDepth = 0
+  $previousLineWasBlank = $true
 
   for ($index = 0; $index -lt $lines.Count; $index++) {
     $line = [string]$lines[$index]
@@ -405,6 +445,7 @@ function Get-VisibleMarkdownContent {
       $commentEnd = $line.IndexOf('-->', [System.StringComparison]::Ordinal)
       if ($commentEnd -lt 0) {
         $visibleLines += ''
+        $previousLineWasBlank = $true
         continue
       }
       $line = $line.Substring($commentEnd + 3)
@@ -464,15 +505,51 @@ function Get-VisibleMarkdownContent {
       continue
     }
 
+    if ($inIndentedCode) {
+      if ([string]::IsNullOrWhiteSpace($probeLine)) {
+        $visibleLines += ''
+        $previousLineWasBlank = $true
+        continue
+      }
+      $lineIndent = Get-MarkdownIndentWidth -Line $probeLine
+      if ($blockquoteDepth -eq $indentedCodeBlockquoteDepth -and $lineIndent -ge $indentedCodeMinimum) {
+        $visibleLines += ''
+        $previousLineWasBlank = $false
+        continue
+      }
+      $inIndentedCode = $false
+      $indentedCodeMinimum = 4
+      $indentedCodeBlockquoteDepth = 0
+      $previousLineWasBlank = $true
+      $index--
+      continue
+    }
+
     if ($null -ne $activeListContentIndent -and $blockquoteDepth -ne $activeListBlockquoteDepth) {
       $activeListContentIndent = $null
       $activeListBlockquoteDepth = 0
     }
     if ($null -ne $activeListContentIndent -and -not [string]::IsNullOrWhiteSpace($probeLine)) {
-      $lineIndent = [regex]::Match($probeLine, '^ *').Value.Length
+      $lineIndent = Get-MarkdownIndentWidth -Line $probeLine
       if ($lineIndent -lt [int]$activeListContentIndent) {
         $activeListContentIndent = $null
         $activeListBlockquoteDepth = 0
+      }
+    }
+
+    if (-not [string]::IsNullOrWhiteSpace($probeLine)) {
+      $lineIndent = Get-MarkdownIndentWidth -Line $probeLine
+      $indentedCodeThreshold = 4
+      if ($null -ne $activeListContentIndent -and $blockquoteDepth -eq $activeListBlockquoteDepth) {
+        $indentedCodeThreshold = [int]$activeListContentIndent + 4
+      }
+      if ($previousLineWasBlank -and $lineIndent -ge $indentedCodeThreshold) {
+        $inIndentedCode = $true
+        $indentedCodeMinimum = $indentedCodeThreshold
+        $indentedCodeBlockquoteDepth = $blockquoteDepth
+        $visibleLines += ''
+        $previousLineWasBlank = $false
+        continue
       }
     }
 
@@ -554,6 +631,7 @@ function Get-VisibleMarkdownContent {
     }
 
     $visibleLines += $line
+    $previousLineWasBlank = [string]::IsNullOrWhiteSpace($line)
   }
 
   return ($visibleLines -join "`n")
