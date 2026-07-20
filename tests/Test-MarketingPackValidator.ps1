@@ -1103,6 +1103,20 @@ try {
         Relative = $expectedOverlayPaths[0]
         Text = '<span data-rule="external_action: publish">fixture</span>'
         Expected = 'Overlay template must keep external_action none'
+      },
+      [pscustomobject]@{
+        Sandbox = 'overlay-danger-malformed-html-approval'
+        Name = 'overlay rejects user approval in malformed raw HTML tag'
+        Relative = $expectedOverlayPaths[0]
+        Text = '<user_approved: true>'
+        Expected = 'Overlay template must keep user_approved false'
+      },
+      [pscustomobject]@{
+        Sandbox = 'overlay-danger-malformed-html-action'
+        Name = 'overlay rejects external action in malformed raw HTML tag'
+        Relative = $expectedOverlayPaths[0]
+        Text = '<external_action: publish>'
+        Expected = 'Overlay template must keep external_action none'
       }
     )
     foreach ($fixture in $dangerousPositionFixtures) {

@@ -595,6 +595,9 @@ function Find-RawHtmlTagEnd {
   while ($index -lt $Text.Length -and (Test-AsciiHtmlNameCharacter -Character $Text[$index])) {
     $index++
   }
+  if ($index -lt $Text.Length -and -not [char]::IsWhiteSpace($Text[$index]) -and $Text[$index] -cne [char]0x2F -and $Text[$index] -cne [char]0x3E) {
+    return -1
+  }
   $quoteCharacter = [char]0x00
   while ($index -lt $Text.Length) {
     $character = $Text[$index]
