@@ -9,6 +9,26 @@ $tempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('marketing-pack-validat
 $extensionRelative = 'extensions\marketing-skills-growth-pack'
 $installGuideName = (([char]0x5B89) + ([char]0x88C5) + ([char]0x4E0E) + ([char]0x9A8C) + ([char]0x6536) + '.md')
 $enhancementName = ('10_' + ([char]0x589E) + ([char]0x957F) + ([char]0x589E) + ([char]0x5F3A))
+$productSummaryName = (([char]0x4EA7) + ([char]0x54C1) + ([char]0x8425) + ([char]0x9500) + ([char]0x4E0A) + ([char]0x4E0B) + ([char]0x6587) + ([char]0x6458) + ([char]0x8981) + '.md')
+$customerThemesName = (([char]0x5BA2) + ([char]0x6237) + ([char]0x4FE1) + ([char]0x53F7) + ([char]0x4E3B) + ([char]0x9898) + '.md')
+$contentOpportunitiesName = (([char]0x5185) + ([char]0x5BB9) + ([char]0x673A) + ([char]0x4F1A) + ([char]0x6C60) + '.md')
+$growthLoopName = (([char]0x589E) + ([char]0x957F) + ([char]0x5FAA) + ([char]0x73AF) + '.md')
+$contentDraftsName = (([char]0x5185) + ([char]0x5BB9) + ([char]0x8349) + ([char]0x7A3F))
+$corePersonDirectoryName = ('01_' + ([char]0x4EBA) + ([char]0x7269) + ([char]0x5E93))
+$coreDemandDirectoryName = ('02_' + ([char]0x9700) + ([char]0x6C42) + ([char]0x5E93))
+$loopInputHeading = (([char]0x8F93) + ([char]0x5165) + ([char]0x8303) + ([char]0x56F4))
+$draftNamingToken = ('C001-' + ([char]0x4E3B) + ([char]0x9898) + ([char]0x77ED) + ([char]0x540D) + '.md')
+$overlayPrefix = 'vault-overlay/' + $enhancementName
+$expectedOverlayPaths = @(
+  ($overlayPrefix + '/README.md'),
+  ($overlayPrefix + '/' + $productSummaryName),
+  ($overlayPrefix + '/' + $customerThemesName),
+  ($overlayPrefix + '/' + $contentOpportunitiesName),
+  ($overlayPrefix + '/' + $growthLoopName),
+  ($overlayPrefix + '/' + $contentDraftsName + '/README.md')
+)
+$extensionPackagePrefix = $extensionRelative.Replace('\', '/')
+$expectedPackageOverlayPaths = @($expectedOverlayPaths | ForEach-Object { ($extensionPackagePrefix + '/' + $_) })
 $expectedInstallCommand = 'npx skills@1.5.19 add https://github.com/coreyhaines31/marketingskills/tree/67264763cb107d61749f418d081c56e5bcbc0209 --agent codex --copy --yes --skill product-marketing --skill customer-research --skill content-strategy --skill marketing-loops --skill copywriting'
 $script:passed = 0
 $script:skipped = 0
@@ -321,6 +341,140 @@ function Get-SourceDocuments {
   )
 }
 
+function Get-OverlayFilePath {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string]$Package,
+
+    [Parameter(Mandatory = $true)]
+    [string]$RelativePath
+  )
+
+  $extension = Join-Path $Package $extensionRelative
+  return (Join-Path $extension ($RelativePath.Replace('/', '\')))
+}
+
+function Set-ExpectedOverlayManifest {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string]$Package
+  )
+
+  $manifestPath = Join-Path (Join-Path $Package $extensionRelative) 'extension-manifest.json'
+  $manifest = Get-Content -Raw -Encoding UTF8 -LiteralPath $manifestPath | ConvertFrom-Json
+  $manifest.files.overlay = @($expectedOverlayPaths)
+  Write-Utf8File $manifestPath ($manifest | ConvertTo-Json -Depth 8)
+}
+
+function Assert-ExactStringArray {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string]$Name,
+
+    [AllowNull()]
+    [AllowEmptyCollection()]
+    [object[]]$Actual,
+
+    [Parameter(Mandatory = $true)]
+    [AllowEmptyCollection()]
+    [object[]]$Expected
+  )
+
+  $actualItems = @($Actual)
+  $expectedItems = @($Expected)
+  $matches = $actualItems.Count -eq $expectedItems.Count
+  if ($matches) {
+    for ($index = 0; $index -lt $expectedItems.Count; $index++) {
+      if (-not ($actualItems[$index] -is [string]) -or [string]$actualItems[$index] -cne [string]$expectedItems[$index]) {
+        $matches = $false
+        break
+      }
+    }
+  }
+
+  if ($matches) {
+    Record-Pass $Name
+  } else {
+    Record-Failure $Name ("actual=[{0}] expected=[{1}]" -f ($actualItems -join ', '), ($expectedItems -join ', '))
+  }
+}
+
+function Test-SourceOverlayManifests {
+  $extensionManifestPath = Join-Path (Join-Path $sourcePackage $extensionRelative) 'extension-manifest.json'
+  $extensionManifest = Get-Content -Raw -Encoding UTF8 -LiteralPath $extensionManifestPath | ConvertFrom-Json
+  Assert-ExactStringArray -Name 'extension manifest lists exact overlay files' -Actual @($extensionManifest.files.overlay) -Expected $expectedOverlayPaths
+
+  $packageManifestPath = Join-Path $sourcePackage 'package-manifest.json'
+  $packageManifest = Get-Content -Raw -Encoding UTF8 -LiteralPath $packageManifestPath | ConvertFrom-Json
+  $overlayPackagePrefix = $extensionPackagePrefix + '/vault-overlay/'
+  foreach ($phase in @('marketing', 'final')) {
+    $phaseEntries = @($packageManifest.PSObject.Properties[$phase].Value)
+    $actualOverlay = @($phaseEntries | Where-Object {
+      $_ -is [string] -and ([string]$_).StartsWith($overlayPackagePrefix, [System.StringComparison]::Ordinal)
+    })
+    Assert-ExactStringArray -Name ("package manifest {0} lists exact overlay files" -f $phase) -Actual $actualOverlay -Expected $expectedPackageOverlayPaths
+  }
+
+  $skeletonEntries = @($packageManifest.skeleton)
+  $skeletonOverlay = @($skeletonEntries | Where-Object {
+    $_ -is [string] -and ([string]$_).StartsWith($overlayPackagePrefix, [System.StringComparison]::Ordinal)
+  })
+  Assert-ExactStringArray -Name 'package manifest skeleton excludes overlay files' -Actual $skeletonOverlay -Expected @()
+}
+
+function Set-OverlayFieldValue {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string]$Package,
+
+    [Parameter(Mandatory = $true)]
+    [string]$RelativePath,
+
+    [Parameter(Mandatory = $true)]
+    [string]$Field,
+
+    [Parameter(Mandatory = $true)]
+    [string]$Value
+  )
+
+  $path = Get-OverlayFilePath -Package $Package -RelativePath $RelativePath
+  if (Test-Path -LiteralPath $path -PathType Leaf) {
+    $content = Get-Content -Raw -Encoding UTF8 -LiteralPath $path
+    $pattern = '(?m)^' + [regex]::Escape($Field) + ':[^\r\n]*$'
+    if (-not [regex]::IsMatch($content, $pattern)) {
+      throw "Missing overlay field fixture: $Field"
+    }
+    Write-Utf8File $path ([regex]::Replace($content, $pattern, ($Field + ': ' + $Value), 1))
+  } else {
+    Write-Utf8File $path ($Field + ': ' + $Value + [Environment]::NewLine)
+  }
+}
+
+function Remove-OverlayField {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string]$Package,
+
+    [Parameter(Mandatory = $true)]
+    [string]$RelativePath,
+
+    [Parameter(Mandatory = $true)]
+    [string]$Field
+  )
+
+  $path = Get-OverlayFilePath -Package $Package -RelativePath $RelativePath
+  if (Test-Path -LiteralPath $path -PathType Leaf) {
+    $content = Get-Content -Raw -Encoding UTF8 -LiteralPath $path
+    $pattern = '(?m)^' + [regex]::Escape($Field) + ':[^\r\n]*(?:\r?\n|$)'
+    if (-not [regex]::IsMatch($content, $pattern)) {
+      throw "Missing overlay field fixture: $Field"
+    }
+    Write-Utf8File $path ([regex]::Replace($content, $pattern, '', 1))
+  } else {
+    Write-Utf8File $path ("---{0}---{0}" -f [Environment]::NewLine)
+  }
+}
+
 function Get-FileId {
   param(
     [Parameter(Mandatory = $true)]
@@ -408,18 +562,29 @@ try {
   $validatorSource = Join-Path $sourcePackage 'scripts\Test-MarketingPack.ps1'
   $validatorWasMissing = -not (Test-Path -LiteralPath $validatorSource -PathType Leaf)
 
+  Test-SourceOverlayManifests
+
   $package = New-ValidatorSandbox 'baseline'
+  Set-ExpectedOverlayManifest -Package $package
   $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-  Assert-Accepted 'baseline accepts current extension' $result 'MARKETING_PACK_OK mode=repository files=2 skills=5'
+  Assert-Accepted 'baseline accepts current extension' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
 
   if (-not $validatorWasMissing) {
     $package = New-ValidatorSandbox 'crlf-baseline'
+    Set-ExpectedOverlayManifest -Package $package
     foreach ($document in @(Get-SourceDocuments -Package $package)) {
       $content = Get-Content -Raw -Encoding UTF8 -LiteralPath $document.Path
       Write-Utf8File $document.Path ([regex]::Replace($content, '\r\n|\r|\n', "`r`n"))
     }
+    foreach ($relativePath in $expectedOverlayPaths) {
+      $overlayPath = Get-OverlayFilePath -Package $package -RelativePath $relativePath
+      if (Test-Path -LiteralPath $overlayPath -PathType Leaf) {
+        $content = Get-Content -Raw -Encoding UTF8 -LiteralPath $overlayPath
+        Write-Utf8File $overlayPath ([regex]::Replace($content, '\r\n|\r|\n', "`r`n"))
+      }
+    }
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'baseline accepts CRLF source documents' $result 'MARKETING_PACK_OK mode=repository files=2 skills=5'
+    Assert-Accepted 'baseline accepts CRLF source documents' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
 
     $package = New-ValidatorSandbox 'mixed-eol-duplicates'
     $provenancePath = Join-Path $package 'source-provenance.md'
@@ -465,6 +630,128 @@ try {
     Write-Utf8File $redistributedPath 'fixture'
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
     Assert-Rejected 'public extension rejects redistributed skill' $result @('Redistributed third-party skill')
+
+    $package = New-ValidatorSandbox 'missing-overlay-file'
+    Set-ExpectedOverlayManifest -Package $package
+    $missingOverlayRelative = $expectedOverlayPaths[2]
+    $missingOverlayPath = Get-OverlayFilePath -Package $package -RelativePath $missingOverlayRelative
+    Remove-Item -LiteralPath $missingOverlayPath -Force -ErrorAction SilentlyContinue
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Rejected 'overlay rejects missing required file' $result @("Missing extension file: $missingOverlayRelative")
+
+    $package = New-ValidatorSandbox 'overlay-user-approved'
+    Set-ExpectedOverlayManifest -Package $package
+    $approvalRelative = $expectedOverlayPaths[2]
+    Set-OverlayFieldValue -Package $package -RelativePath $approvalRelative -Field 'user_approved' -Value 'true'
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Rejected 'overlay rejects user approval true' $result @("Overlay template must keep user_approved false: $approvalRelative")
+
+    $package = New-ValidatorSandbox 'overlay-external-action'
+    Set-ExpectedOverlayManifest -Package $package
+    $externalActionRelative = $expectedOverlayPaths[3]
+    Set-OverlayFieldValue -Package $package -RelativePath $externalActionRelative -Field 'external_action' -Value 'publish'
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Rejected 'overlay rejects non-none external action' $result @("Overlay template must keep external_action none: $externalActionRelative")
+
+    $package = New-ValidatorSandbox 'overlay-owned-context'
+    Set-ExpectedOverlayManifest -Package $package
+    $ownedContextRelative = $overlayPrefix + '/.agents/product-marketing.md'
+    $ownedContextPath = Get-OverlayFilePath -Package $package -RelativePath $ownedContextRelative
+    Write-Utf8File $ownedContextPath 'fixture'
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Rejected 'overlay rejects owned product marketing context' $result @('Overlay must not own .agents/product-marketing.md')
+
+    $package = New-ValidatorSandbox 'core-overlay-link'
+    Set-ExpectedOverlayManifest -Package $package
+    $starterContainer = Join-Path $package 'starter-vault'
+    $starterRoot = @(Get-ChildItem -LiteralPath $starterContainer -Directory -Force)[0].FullName
+    $starterReadmePath = Join-Path $starterRoot 'README.md'
+    $starterReadme = Get-Content -Raw -Encoding UTF8 -LiteralPath $starterReadmePath
+    Write-Utf8File $starterReadmePath ($starterReadme + [Environment]::NewLine + ('[[{0}/README]]' -f $enhancementName) + [Environment]::NewLine)
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Rejected 'core Vault rejects overlay link before copy' $result @('Core Vault references marketing enhancement path')
+
+    $package = New-ValidatorSandbox 'overlay-core-confidence-rewrite'
+    Set-ExpectedOverlayManifest -Package $package
+    $confidenceRewriteRelative = $expectedOverlayPaths[1]
+    $confidenceRewritePath = Get-OverlayFilePath -Package $package -RelativePath $confidenceRewriteRelative
+    $confidenceRewrite = ''
+    if (Test-Path -LiteralPath $confidenceRewritePath -PathType Leaf) {
+      $confidenceRewrite = Get-Content -Raw -Encoding UTF8 -LiteralPath $confidenceRewritePath
+    }
+    $confidenceRewrite += [Environment]::NewLine + ('target: {0}/fixture.md' -f $corePersonDirectoryName) + [Environment]::NewLine + 'confidence: high' + [Environment]::NewLine
+    Write-Utf8File $confidenceRewritePath $confidenceRewrite
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Rejected 'overlay rejects core confidence rewrite' $result @('Overlay must not rewrite core confidence')
+
+    $package = New-ValidatorSandbox 'overlay-missing-confidence-scheme'
+    Set-ExpectedOverlayManifest -Package $package
+    $confidenceSchemeRelative = $expectedOverlayPaths[2]
+    Remove-OverlayField -Package $package -RelativePath $confidenceSchemeRelative -Field 'confidence_scheme'
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Rejected 'overlay requires confidence scheme' $result @('Missing overlay frontmatter field: confidence_scheme')
+
+    $package = New-ValidatorSandbox 'overlay-nonempty-opportunity-table'
+    Set-ExpectedOverlayManifest -Package $package
+    $opportunityRelative = $expectedOverlayPaths[3]
+    $opportunityPath = Get-OverlayFilePath -Package $package -RelativePath $opportunityRelative
+    if (Test-Path -LiteralPath $opportunityPath -PathType Leaf) {
+      $opportunityContent = Get-Content -Raw -Encoding UTF8 -LiteralPath $opportunityPath
+      $separator = [regex]::Match($opportunityContent, '(?m)^\|[ \t]*---[ \t]*\|[^\r\n]*$')
+      if (-not $separator.Success) {
+        throw 'Missing empty opportunity table fixture'
+      }
+      $insertAt = $separator.Index + $separator.Length
+      $opportunityContent = $opportunityContent.Substring(0, $insertAt) + [Environment]::NewLine + '| fixture |' + $opportunityContent.Substring($insertAt)
+      Write-Utf8File $opportunityPath $opportunityContent
+    } else {
+      Write-Utf8File $opportunityPath ("| column |{0}| --- |{0}| fixture |{0}" -f [Environment]::NewLine)
+    }
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Rejected 'overlay opportunity table stays truly empty' $result @('Overlay table must be empty')
+
+    $package = New-ValidatorSandbox 'overlay-loop-missing-heading'
+    Set-ExpectedOverlayManifest -Package $package
+    $loopRelative = $expectedOverlayPaths[4]
+    $loopPath = Get-OverlayFilePath -Package $package -RelativePath $loopRelative
+    if (Test-Path -LiteralPath $loopPath -PathType Leaf) {
+      $loopContent = Get-Content -Raw -Encoding UTF8 -LiteralPath $loopPath
+      $headingPattern = '(?m)^#{1,6}[ \t]+' + [regex]::Escape($loopInputHeading) + '[ \t]*$'
+      if (-not [regex]::IsMatch($loopContent, $headingPattern)) {
+        throw 'Missing loop heading fixture'
+      }
+      Write-Utf8File $loopPath ([regex]::Replace($loopContent, $headingPattern, '## Removed input scope', 1))
+    } else {
+      Write-Utf8File $loopPath 'fixture'
+    }
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Rejected 'overlay loop requires input heading' $result @('Missing overlay heading')
+
+    $package = New-ValidatorSandbox 'overlay-readme-authority'
+    Set-ExpectedOverlayManifest -Package $package
+    $overlayReadmeRelative = $expectedOverlayPaths[0]
+    $overlayReadmePath = Get-OverlayFilePath -Package $package -RelativePath $overlayReadmeRelative
+    if (Test-Path -LiteralPath $overlayReadmePath -PathType Leaf) {
+      $overlayReadme = Get-Content -Raw -Encoding UTF8 -LiteralPath $overlayReadmePath
+      Write-Utf8File $overlayReadmePath ($overlayReadme.Replace('.agents/product-marketing.md', '.agents/context.md'))
+    } else {
+      Write-Utf8File $overlayReadmePath 'fixture'
+    }
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Rejected 'overlay README requires authoritative context contract' $result @('Overlay README missing contract: authoritative context')
+
+    $package = New-ValidatorSandbox 'overlay-draft-naming'
+    Set-ExpectedOverlayManifest -Package $package
+    $draftReadmeRelative = $expectedOverlayPaths[5]
+    $draftReadmePath = Get-OverlayFilePath -Package $package -RelativePath $draftReadmeRelative
+    if (Test-Path -LiteralPath $draftReadmePath -PathType Leaf) {
+      $draftReadme = Get-Content -Raw -Encoding UTF8 -LiteralPath $draftReadmePath
+      Write-Utf8File $draftReadmePath ($draftReadme.Replace($draftNamingToken, 'C999-file.md'))
+    } else {
+      Write-Utf8File $draftReadmePath 'fixture'
+    }
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Rejected 'overlay draft README requires naming contract' $result @('Overlay draft README missing naming contract')
 
     $package = New-ValidatorSandbox 'parent-traversal'
     $packageManifestPath = Join-Path $package 'package-manifest.json'
@@ -703,7 +990,7 @@ try {
     }
     Write-Utf8File $readmePath $readme
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'structured records remain inside nested subsections' $result 'MARKETING_PACK_OK mode=repository files=2 skills=5'
+    Assert-Accepted 'structured records remain inside nested subsections' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
 
     $package = New-ValidatorSandbox 'fenced-heading-text'
     $readmePath = Join-Path (Join-Path $package $extensionRelative) 'README.md'
@@ -724,7 +1011,7 @@ try {
     ) -join [Environment]::NewLine
     Write-Utf8File $readmePath ($readme + [Environment]::NewLine + $fixture + [Environment]::NewLine)
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'source documents ignore heading text inside fenced code' $result 'MARKETING_PACK_OK mode=repository files=2 skills=5'
+    Assert-Accepted 'source documents ignore heading text inside fenced code' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
 
     $tick = [string][char]0x60
     $backtickFence = $tick + $tick + $tick
@@ -753,7 +1040,7 @@ try {
     ) -join [Environment]::NewLine
     Write-Utf8File $readmePath ($readme + [Environment]::NewLine + $fixture + [Environment]::NewLine)
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'source documents ignore headings inside list-contained fenced code' $result 'MARKETING_PACK_OK mode=repository files=2 skills=5'
+    Assert-Accepted 'source documents ignore headings inside list-contained fenced code' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
 
     $package = New-ValidatorSandbox 'list-contained-fence-close-recovery'
     $readmePath = Join-Path (Join-Path $package $extensionRelative) 'README.md'
@@ -870,7 +1157,7 @@ try {
     ) -join [Environment]::NewLine
     Write-Utf8File $readmePath ($readme + [Environment]::NewLine + $fixture + [Environment]::NewLine)
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'ended list does not capture later top-level indented fence' $result 'MARKETING_PACK_OK mode=repository files=2 skills=5'
+    Assert-Accepted 'ended list does not capture later top-level indented fence' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
 
     $package = New-ValidatorSandbox 'top-level-unclosed-fence'
     $readmePath = Join-Path (Join-Path $package $extensionRelative) 'README.md'
@@ -887,7 +1174,7 @@ try {
     ) -join [Environment]::NewLine
     Write-Utf8File $readmePath ($readme + [Environment]::NewLine + $fixture + [Environment]::NewLine)
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'top-level unclosed fence remains open to EOF' $result 'MARKETING_PACK_OK mode=repository files=2 skills=5'
+    Assert-Accepted 'top-level unclosed fence remains open to EOF' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
 
     $package = New-ValidatorSandbox 'extension-junction'
     $extensionPath = Join-Path $package $extensionRelative

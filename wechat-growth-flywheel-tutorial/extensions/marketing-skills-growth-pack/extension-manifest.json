@@ -37,7 +37,14 @@
       "README.md",
       "安装与验收.md"
     ],
-    "overlay": [],
+    "overlay": [
+      "vault-overlay/10_增长增强/README.md",
+      "vault-overlay/10_增长增强/产品营销上下文摘要.md",
+      "vault-overlay/10_增长增强/客户信号主题.md",
+      "vault-overlay/10_增长增强/内容机会池.md",
+      "vault-overlay/10_增长增强/增长循环.md",
+      "vault-overlay/10_增长增强/内容草稿/README.md"
+    ],
     "example": []
   }
 }
