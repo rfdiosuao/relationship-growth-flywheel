@@ -367,6 +367,8 @@ function Test-OverlaySafetyFields {
     }
   )
   $safeSuffixPattern = '(?=[ \t]*(?:\||\r?\n|\z)|[\x22\x27\x60)\]}]|-->|(?:\u3001|\u3002|\uFF0C|\uFF1B)[ \t]*(?:\||\r?\n|\z))'
+  $rawSafeSuffixPattern = '(?:(?:[\x22\x27\x60)\]}]|\u3001|\u3002|\uFF0C|\uFF1B|-->)[ \t]*)*'
+  $wrapperClosingCharacters = @([char]0x2A, [char]0x5F, [char]0x60, [char]0x5D, [char]0x29, [char]0x22, [char]0x27)
   foreach ($contract in $contracts) {
     $normalizedContent = $Content
     $keyPattern = [regex]::Escape($contract.Name)
@@ -392,6 +394,41 @@ function Test-OverlaySafetyFields {
       $safePattern = '^' + [regex]::Escape($contract.SafeValue) + $safeSuffixPattern
       if (-not [regex]::IsMatch($remaining, $safePattern)) {
         Add-Issue $contract.Message
+        break
+      }
+    }
+
+    $rawKeyPattern = '(?i)(?<![A-Za-z0-9_])' + [regex]::Escape($contract.Name) + '(?![A-Za-z0-9_])'
+    foreach ($line in $Content.Split([char]0x0A)) {
+      $rawUnsafe = $false
+      foreach ($keyMatch in [regex]::Matches([string]$line, $rawKeyPattern)) {
+        $keyEnd = $keyMatch.Index + $keyMatch.Length
+        $colonIndex = ([string]$line).LastIndexOf([char]0x3A)
+        while ($colonIndex -ge $keyEnd) {
+          $between = ([string]$line).Substring($keyEnd, $colonIndex - $keyEnd).TrimEnd()
+          if ($between.Length -gt 0 -and ($wrapperClosingCharacters -ccontains $between[$between.Length - 1])) {
+            $cellEnd = ([string]$line).IndexOf([char]0x7C, $colonIndex + 1)
+            if ($cellEnd -lt 0) {
+              $cellEnd = ([string]$line).Length
+            }
+            $value = ([string]$line).Substring($colonIndex + 1, $cellEnd - $colonIndex - 1).Trim()
+            $rawSafePattern = '^' + [regex]::Escape($contract.SafeValue) + '[ \t]*' + $rawSafeSuffixPattern + '$'
+            if (-not [regex]::IsMatch($value, $rawSafePattern)) {
+              Add-Issue $contract.Message
+              $rawUnsafe = $true
+            }
+            break
+          }
+          if ($colonIndex -eq 0) {
+            break
+          }
+          $colonIndex = ([string]$line).LastIndexOf([char]0x3A, $colonIndex - 1)
+        }
+        if ($rawUnsafe) {
+          break
+        }
+      }
+      if ($rawUnsafe) {
         break
       }
     }
@@ -631,7 +668,7 @@ function Get-VisibleMarkdownContent {
     }
 
     $visibleLines += $line
-    $previousLineWasBlank = [string]::IsNullOrWhiteSpace($line)
+    $previousLineWasBlank = [string]::IsNullOrWhiteSpace($probeLine)
   }
 
   return ($visibleLines -join "`n")

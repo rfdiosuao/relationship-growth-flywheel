@@ -1007,6 +1007,20 @@ try {
         Expected = 'Overlay template must keep user_approved false'
       },
       [pscustomobject]@{
+        Sandbox = 'overlay-danger-balanced-link-key'
+        Name = 'overlay rejects balanced-link user approval key'
+        Relative = $expectedOverlayPaths[2]
+        Text = '[user_approved](https://example.invalid/a_(b)): true'
+        Expected = 'Overlay template must keep user_approved false'
+      },
+      [pscustomobject]@{
+        Sandbox = 'overlay-danger-escaped-link-key'
+        Name = 'overlay rejects escaped-link external action key'
+        Relative = $expectedOverlayPaths[3]
+        Text = '[external_action](https://example.invalid/a_\)): publish'
+        Expected = 'Overlay template must keep external_action none'
+      },
+      [pscustomobject]@{
         Sandbox = 'overlay-danger-emphasis-key'
         Name = 'overlay rejects emphasized external action key'
         Relative = $expectedOverlayPaths[3]
@@ -1025,7 +1039,7 @@ try {
     $package = New-ValidatorSandbox 'overlay-wrapper-prose-control'
     Set-ExpectedOverlayManifest -Package $package
     $overlayReadmeRelative = $expectedOverlayPaths[0]
-    $ordinaryWrapperProse = 'Review **user_approved** in prose: true is not a field assignment. The ' + ([string][char]0x60) + 'external_action' + ([string][char]0x60) + ' name is documentation only.'
+    $ordinaryWrapperProse = 'Review **user_approved** in prose: true is not a field assignment. The ' + ([string][char]0x60) + 'external_action' + ([string][char]0x60) + ' name is documentation only. [user_approved](https://example.invalid/a_(b)) and [external_action](https://example.invalid/a_\)) are reference links.'
     Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text $ordinaryWrapperProse
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
     Assert-Accepted 'overlay safety scan ignores ordinary wrapped-key prose' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
@@ -1102,6 +1116,61 @@ try {
     Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text $visibleListContinuation
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
     Assert-Accepted 'overlay visible text keeps legal list continuation prose' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
+
+    $blockquoteIndentedCodeFixtures = @(
+      [pscustomobject]@{
+        Sandbox = 'overlay-readme-blockquote-indented-authority-decoy'
+        Name = 'overlay README ignores blockquote four-space authority decoy'
+        Relative = $expectedOverlayPaths[0]
+        OldText = '.agents/product-marketing.md'
+        NewText = '.agents/context.md'
+        Text = ('>' + [Environment]::NewLine + '>     .agents/product-marketing.md authoritative context')
+        Expected = 'Overlay README missing contract: authoritative context'
+      },
+      [pscustomobject]@{
+        Sandbox = 'overlay-loop-blockquote-tab-plan-decoy'
+        Name = 'overlay loop ignores blockquote tab-indented plan decoy'
+        Relative = $expectedOverlayPaths[4]
+        OldText = 'check_cadence:'
+        NewText = 'removed_cadence:'
+        Text = ('>' + [Environment]::NewLine + '> ' + ([string][char]0x09) + 'check_cadence:')
+        Expected = 'Growth loop missing plan contract: check_cadence:'
+      },
+      [pscustomobject]@{
+        Sandbox = 'overlay-draft-blockquote-indented-naming-decoy'
+        Name = 'overlay draft README ignores blockquote four-space naming decoy'
+        Relative = $expectedOverlayPaths[5]
+        OldText = $draftNamingToken
+        NewText = 'C999-file.md'
+        Text = ('>' + [Environment]::NewLine + '>     ' + $draftNamingToken)
+        Expected = 'Overlay draft README missing naming contract'
+      }
+    )
+    foreach ($fixture in $blockquoteIndentedCodeFixtures) {
+      $package = New-ValidatorSandbox $fixture.Sandbox
+      Set-ExpectedOverlayManifest -Package $package
+      Replace-OverlayText -Package $package -RelativePath $fixture.Relative -OldText $fixture.OldText -NewText $fixture.NewText
+      Append-OverlayText -Package $package -RelativePath $fixture.Relative -Text $fixture.Text
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected $fixture.Name $result @($fixture.Expected)
+    }
+
+    $package = New-ValidatorSandbox 'overlay-readme-blockquote-code-outdent'
+    Set-ExpectedOverlayManifest -Package $package
+    $overlayReadmeRelative = $expectedOverlayPaths[0]
+    Replace-OverlayText -Package $package -RelativePath $overlayReadmeRelative -OldText '.agents/product-marketing.md' -NewText '.agents/context.md'
+    $blockquoteOutdent = '>' + [Environment]::NewLine + '>     hidden fixture' + [Environment]::NewLine + '> .agents/product-marketing.md authoritative context'
+    Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text $blockquoteOutdent
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Accepted 'overlay visible text resumes after blockquote indented code outdent' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
+
+    $package = New-ValidatorSandbox 'overlay-readme-visible-blockquote-prose'
+    Set-ExpectedOverlayManifest -Package $package
+    $overlayReadmeRelative = $expectedOverlayPaths[0]
+    Replace-OverlayText -Package $package -RelativePath $overlayReadmeRelative -OldText '.agents/product-marketing.md' -NewText '.agents/context.md'
+    Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text '> .agents/product-marketing.md authoritative context'
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Accepted 'overlay visible text keeps ordinary blockquote prose' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
 
     $package = New-ValidatorSandbox 'overlay-readme-fenced-authority-decoy'
     Set-ExpectedOverlayManifest -Package $package
