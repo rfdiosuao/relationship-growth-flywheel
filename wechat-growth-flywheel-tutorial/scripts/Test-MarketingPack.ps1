@@ -43,6 +43,9 @@ $customerThemesName = (([char]0x5BA2) + ([char]0x6237) + ([char]0x4FE1) + ([char
 $contentOpportunitiesName = (([char]0x5185) + ([char]0x5BB9) + ([char]0x673A) + ([char]0x4F1A) + ([char]0x6C60) + '.md')
 $growthLoopName = (([char]0x589E) + ([char]0x957F) + ([char]0x5FAA) + ([char]0x73AF) + '.md')
 $contentDraftsName = (([char]0x5185) + ([char]0x5BB9) + ([char]0x8349) + ([char]0x7A3F))
+$exampleDirectoryName = (([char]0x5B8C) + ([char]0x5168) + ([char]0x865A) + ([char]0x6784) + ([char]0x7684) + ([char]0x589E) + ([char]0x5F3A) + ([char]0x7ED3) + ([char]0x679C) + ([char]0x793A) + ([char]0x4F8B))
+$confirmedInputName = (([char]0x5DF2) + ([char]0x786E) + ([char]0x8BA4) + ([char]0x8131) + ([char]0x654F) + ([char]0x805A) + ([char]0x5408) + ([char]0x8F93) + ([char]0x5165) + '.md')
+$draftExampleName = ('C001-' + ([char]0x4E09) + ([char]0x5468) + ([char]0x5185) + ([char]0x5BB9) + ([char]0x8282) + ([char]0x594F) + ([char]0x8349) + ([char]0x7A3F) + '.md')
 $corePersonDirectoryName = ('01_' + ([char]0x4EBA) + ([char]0x7269) + ([char]0x5E93))
 $coreDemandDirectoryName = ('02_' + ([char]0x9700) + ([char]0x6C42) + ([char]0x5E93))
 $relationshipGrowthTag = (([char]0x5173) + ([char]0x7CFB) + ([char]0x589E) + ([char]0x957F) + ([char]0x98DE) + ([char]0x8F6E) + '/' + ([char]0x589E) + ([char]0x957F) + ([char]0x589E) + ([char]0x5F3A))
@@ -71,6 +74,23 @@ $opportunityTableHeader = ('"| \u673a\u4f1a ID | \u4e3b\u9898 | \u76ee\u6807\u8b
 $draftNamingToken = ('C001-' + ([char]0x4E3B) + ([char]0x9898) + ([char]0x77ED) + ([char]0x540D) + '.md')
 $verifiedFactsHeading = (([char]0x5DF2) + ([char]0x6838) + ([char]0x5B9E) + ([char]0x4E8B) + ([char]0x5B9E))
 $hypothesesHeading = (([char]0x5F85) + ([char]0x9A8C) + ([char]0x8BC1) + ([char]0x5047) + ([char]0x8BBE))
+$hypothesisLabel = $hypothesesHeading
+$draftStatusPhrase = (([char]0x672C) + ([char]0x5730) + ([char]0x8349) + ([char]0x7A3F) + ([char]0x3001) + ([char]0x672A) + ([char]0x5BA1) + ([char]0x6838) + ([char]0x3001) + ([char]0x672A) + ([char]0x53D1) + ([char]0x5E03))
+$examplePrefix = 'example/' + $exampleDirectoryName
+$expectedExamplePaths = @(
+  ($examplePrefix + '/README.md'),
+  ($examplePrefix + '/' + $confirmedInputName),
+  ($examplePrefix + '/.agents/product-marketing.md'),
+  ($examplePrefix + '/' + $enhancementDirectoryName + '/README.md'),
+  ($examplePrefix + '/' + $enhancementDirectoryName + '/' + $productSummaryName),
+  ($examplePrefix + '/' + $enhancementDirectoryName + '/' + $customerThemesName),
+  ($examplePrefix + '/' + $enhancementDirectoryName + '/' + $contentOpportunitiesName),
+  ($examplePrefix + '/' + $enhancementDirectoryName + '/' + $growthLoopName),
+  ($examplePrefix + '/' + $enhancementDirectoryName + '/' + $contentDraftsName + '/' + $draftExampleName)
+)
+$exampleRoot = Join-Path $extensionRoot ($examplePrefix.Replace('/', '\'))
+$exampleFullPath = [System.IO.Path]::GetFullPath($exampleRoot).TrimEnd('\', '/')
+$examplePathPrefix = $exampleFullPath + [System.IO.Path]::DirectorySeparatorChar
 
 function Add-Issue {
   param([string]$Message)
@@ -341,6 +361,59 @@ function Test-OverlayFrontmatterField {
   }
   if ([string]$Fields[$Name] -cne $Expected) {
     Add-Issue "Invalid overlay frontmatter value shape: $Name in $Label"
+  }
+}
+
+function Test-SyntheticFrontmatterContract {
+  param(
+    [string]$Content,
+    [string]$Label,
+    [System.Collections.Specialized.OrderedDictionary]$Expected
+  )
+
+  if ($null -eq $Content) {
+    return
+  }
+
+  $fields = Get-OverlayFrontmatter -Content $Content -Label $Label
+  if ($null -eq $fields) {
+    return
+  }
+
+  foreach ($actualName in $fields.Keys) {
+    if (-not (@($Expected.Keys) -ccontains [string]$actualName)) {
+      Add-Issue "Invalid synthetic output field: $actualName in $Label"
+    }
+  }
+  foreach ($name in $Expected.Keys) {
+    if (-not $fields.ContainsKey($name) -or [string]$fields[$name] -cne [string]$Expected[$name]) {
+      Add-Issue "Invalid synthetic output field: $name in $Label"
+    }
+  }
+}
+
+function Get-SyntheticTableRows {
+  param(
+    [string]$Content,
+    [string]$IdPattern
+  )
+
+  if ($null -eq $Content) {
+    return
+  }
+
+  foreach ($line in $Content.Split([char]0x0A)) {
+    $cells = @(Get-NormalizedMarkdownTableCells -Line ([string]$line))
+    if ($cells.Count -lt 2) {
+      continue
+    }
+    $id = ([string]$cells[0]).Trim()
+    if ([regex]::IsMatch($id, $IdPattern)) {
+      Write-Output ([pscustomobject]@{
+        Id = $id
+        Cells = @($cells | ForEach-Object { ([string]$_).Trim() })
+      })
+    }
   }
 }
 
@@ -2146,6 +2219,9 @@ foreach ($extensionFile in @($extensionTreeEntries | Where-Object { -not $_.PSIs
 $overlayTreeFiles = @($extensionTreeEntries | Where-Object {
   -not $_.PSIsContainer -and $_.FullName.StartsWith($overlayPathPrefix, [System.StringComparison]::OrdinalIgnoreCase)
 })
+$exampleTreeFiles = @($extensionTreeEntries | Where-Object {
+  -not $_.PSIsContainer -and $_.FullName.StartsWith($examplePathPrefix, [System.StringComparison]::OrdinalIgnoreCase)
+})
 
 $manifest = $null
 if (-not $extensionPathSafe) {
@@ -2226,6 +2302,7 @@ if ($null -ne $manifest) {
   $seenPaths = @{}
   $manifestLeafPaths = @()
   $manifestOverlayEntries = @()
+  $manifestExampleEntries = @()
 
   foreach ($groupName in @('docs', 'overlay', 'example')) {
     if ($null -eq $files) {
@@ -2248,6 +2325,9 @@ if ($null -ne $manifest) {
 
     if ($groupName -ceq 'overlay') {
       $manifestOverlayEntries = @($entries)
+    }
+    if ($groupName -ceq 'example') {
+      $manifestExampleEntries = @($entries)
     }
 
     $fileCount += $entries.Count
@@ -2326,6 +2406,7 @@ if ($null -ne $manifest) {
   }
 
   Test-ExactStringArrayContract -Actual $manifestOverlayEntries -Expected $expectedOverlayPaths -Message 'Manifest overlay paths do not match required copy-only overlay'
+  Test-ExactStringArrayContract -Actual $manifestExampleEntries -Expected $expectedExamplePaths -Message 'Manifest example paths do not match required synthetic example'
 
   $expectedLeafSet = @{
     'extension-manifest.json' = $true
@@ -2549,6 +2630,384 @@ if ($extensionPathSafe) {
         }
       }
     }
+  }
+}
+
+if ($extensionPathSafe) {
+  $syntheticContents = New-Object 'System.Collections.Generic.Dictionary[string,string]' -ArgumentList ([System.StringComparer]::Ordinal)
+  $syntheticVisible = New-Object 'System.Collections.Generic.Dictionary[string,string]' -ArgumentList ([System.StringComparer]::Ordinal)
+  foreach ($relative in $expectedExamplePaths) {
+    $fullPath = [System.IO.Path]::GetFullPath((Join-Path $extensionRoot ($relative.Replace('/', '\'))))
+    if (-not $safeExtensionFiles.ContainsKey($fullPath)) {
+      continue
+    }
+    $content = Read-Utf8Document -Path $fullPath -Label $relative
+    if ($null -ne $content) {
+      $syntheticContents[$relative] = $content
+      $syntheticVisible[$relative] = Get-VisibleMarkdownContent -Content $content
+    }
+  }
+
+  foreach ($exampleFile in $exampleTreeFiles) {
+    $relative = $exampleFile.FullName.Substring($extensionPrefix.Length).Replace('\', '/')
+    $content = Read-Utf8Document -Path $exampleFile.FullName -Label $relative
+    Test-OverlaySafetyFields -Content $content -Label $relative
+    if ($null -ne $content) {
+      if ($content.IndexOf($corePersonDirectoryName, [System.StringComparison]::Ordinal) -ge 0 -or $content.IndexOf($coreDemandDirectoryName, [System.StringComparison]::Ordinal) -ge 0) {
+        Add-Issue "Synthetic example must not reference core person or demand paths: $relative"
+      }
+    }
+  }
+
+  $allowedAuthorityFullPath = [System.IO.Path]::GetFullPath((Join-Path $extensionRoot ($expectedExamplePaths[2].Replace('/', '\'))))
+  foreach ($publicFile in @($publicTreeEntries | Where-Object { -not $_.PSIsContainer })) {
+    $parentName = Split-Path -Leaf (Split-Path -Parent $publicFile.FullName)
+    if ($publicFile.Name -ieq 'product-marketing.md' -and $parentName -ieq '.agents' -and $publicFile.FullName -ine $allowedAuthorityFullPath) {
+      $relative = $publicFile.FullName.Substring($rootPrefix.Length).Replace('\', '/')
+      Add-Issue "Product marketing authority is only allowed at synthetic example path: $relative"
+    }
+  }
+
+  $syntheticSpecs = @(
+    [pscustomobject]@{
+      Relative = $expectedExamplePaths[3]
+      Fields = [ordered]@{
+        tags = $overlayTagValue
+        user_approved = 'false'
+        external_action = 'none'
+      }
+    },
+    [pscustomobject]@{
+      Relative = $expectedExamplePaths[4]
+      Fields = [ordered]@{
+        tags = $overlayTagValue
+        context_version = 'v1'
+        synced_at = '2026-07-19T00:00:00Z'
+        source_scope = 'fully_synthetic_deidentified_aggregate'
+        evidence_refs = '[S001, S002, S003, S004, S005, S006, S007]'
+        user_approved = 'false'
+        external_action = 'none'
+      }
+    },
+    [pscustomobject]@{
+      Relative = $expectedExamplePaths[5]
+      Fields = [ordered]@{
+        tags = $overlayTagValue
+        source_scope = 'fully_synthetic_deidentified_aggregate'
+        source_count = '7'
+        evidence_refs = '[S001, S002, S003, S004, S005, S006, S007]'
+        confidence = 'high'
+        confidence_scheme = 'marketing-v1'
+        identity_pending = 'false'
+        user_approved = 'false'
+        external_action = 'none'
+      }
+    },
+    [pscustomobject]@{
+      Relative = $expectedExamplePaths[6]
+      Fields = [ordered]@{
+        tags = $overlayTagValue
+        source_scope = 'fully_synthetic_deidentified_aggregate'
+        source_count = '7'
+        evidence_refs = '[S001, S002, S003, S004, S005, S006, S007]'
+        confidence = 'high'
+        confidence_scheme = 'marketing-v1'
+        identity_pending = 'false'
+        user_approved = 'false'
+        external_action = 'none'
+      }
+    },
+    [pscustomobject]@{
+      Relative = $expectedExamplePaths[7]
+      Fields = [ordered]@{
+        tags = $overlayTagValue
+        source_scope = 'fully_synthetic_deidentified_aggregate'
+        source_count = '7'
+        evidence_refs = '[S001, S002, S003, S004, S005, S006, S007]'
+        confidence = 'high'
+        confidence_scheme = 'marketing-v1'
+        identity_pending = 'false'
+        user_approved = 'false'
+        external_action = 'none'
+        state = 'draft'
+        last_run = ''
+        dedupe_key = ''
+      }
+    },
+    [pscustomobject]@{
+      Relative = $expectedExamplePaths[8]
+      Fields = [ordered]@{
+        tags = $overlayTagValue
+        source_scope = 'fully_synthetic_deidentified_aggregate'
+        source_count = '7'
+        evidence_refs = '[S001, S002, S003, S004, S005, S006, S007]'
+        confidence = 'high'
+        confidence_scheme = 'marketing-v1'
+        identity_pending = 'false'
+        user_approved = 'false'
+        external_action = 'none'
+      }
+    }
+  )
+  foreach ($spec in $syntheticSpecs) {
+    if ($syntheticContents.ContainsKey($spec.Relative)) {
+      Test-SyntheticFrontmatterContract -Content $syntheticContents[$spec.Relative] -Label $spec.Relative -Expected $spec.Fields
+    }
+  }
+
+  $authority = $null
+  $summary = $null
+  $input = $null
+  $themes = $null
+  $opportunities = $null
+  $loop = $null
+  $draft = $null
+  if ($syntheticVisible.ContainsKey($expectedExamplePaths[2])) { $authority = $syntheticVisible[$expectedExamplePaths[2]] }
+  if ($syntheticVisible.ContainsKey($expectedExamplePaths[4])) { $summary = $syntheticVisible[$expectedExamplePaths[4]] }
+  if ($syntheticVisible.ContainsKey($expectedExamplePaths[1])) { $input = $syntheticVisible[$expectedExamplePaths[1]] }
+  if ($syntheticVisible.ContainsKey($expectedExamplePaths[5])) { $themes = $syntheticVisible[$expectedExamplePaths[5]] }
+  if ($syntheticVisible.ContainsKey($expectedExamplePaths[6])) { $opportunities = $syntheticVisible[$expectedExamplePaths[6]] }
+  if ($syntheticVisible.ContainsKey($expectedExamplePaths[7])) { $loop = $syntheticVisible[$expectedExamplePaths[7]] }
+  if ($syntheticVisible.ContainsKey($expectedExamplePaths[8])) { $draft = $syntheticVisible[$expectedExamplePaths[8]] }
+
+  $authorityVersionOk = $null -ne $authority -and [regex]::Matches($authority, '(?m)^Document version:[ \t]+v1[ \t]*$').Count -eq 1
+  $mirrorVersionOk = $null -ne $summary -and [regex]::Matches($summary, '(?m)^context_version:[ \t]+v1[ \t]*$').Count -eq 1
+  if (-not $authorityVersionOk -or -not $mirrorVersionOk) {
+    Add-Issue 'Synthetic example context version mismatch'
+  }
+  if ($null -ne $authority) {
+    $expectedChangelog = '- v1 (2026-07-19) ' + ([char]0x2014) + ' Initial context created from seven fully synthetic, de-identified signals.'
+    $changelogSection = Get-MarkdownSectionBody -Content $authority -Label $expectedExamplePaths[2] -Heading 'Changelog'
+    if ($null -eq $changelogSection -or [regex]::Matches($changelogSection, ('(?m)^' + [regex]::Escape($expectedChangelog) + '[ \t]*$')).Count -ne 1) {
+      Add-Issue 'Synthetic authority changelog mismatch'
+    }
+    $fictionToken = ('"\u5b8c\u5168\u865a\u6784"' | ConvertFrom-Json)
+    $workflowName = ('"\u672c\u5730\u4fe1\u53f7\u8282\u594f\u5de5\u4f5c\u6d41"' | ConvertFrom-Json)
+    foreach ($token in @('# Product Marketing Context', 'Last updated: 2026-07-19', 'Context version used by the visible mirror: v1.', $fictionToken, $workflowName, 'local-first', 'file-based')) {
+      if ($authority.IndexOf($token, [System.StringComparison]::Ordinal) -lt 0) {
+        Add-Issue "Synthetic authority missing contract: $token"
+      }
+    }
+  }
+
+  $signalRows = @(Get-SyntheticTableRows -Content $input -IdPattern '^S00[1-7]$')
+  $signals = @{}
+  foreach ($row in $signalRows) {
+    if ($signals.ContainsKey($row.Id)) {
+      Add-Issue "Duplicate synthetic evidence ID: $($row.Id)"
+    } else {
+      $signals[$row.Id] = $row
+    }
+  }
+  $recurringSignalsOk = $signals.Count -eq 7
+  foreach ($number in 1..6) {
+    $id = 'S' + $number.ToString('000')
+    if (-not $signals.ContainsKey($id)) {
+      $recurringSignalsOk = $false
+      continue
+    }
+    $cells = @($signals[$id].Cells)
+    if ($cells.Count -ne 6 -or $cells[1] -cne 'true' -or $cells[3] -cne 'confirmed_deidentified' -or $cells[4] -cne 'low' -or $cells[5] -cne 'recurring_pattern') {
+      $recurringSignalsOk = $false
+    }
+  }
+  if (-not $recurringSignalsOk) {
+    Add-Issue 'Synthetic example requires six independent confirmed recurring signals'
+  }
+  $counterexampleOk = $signals.ContainsKey('S007')
+  if ($counterexampleOk) {
+    $cells = @($signals['S007'].Cells)
+    $counterexampleOk = $cells.Count -eq 6 -and $cells[1] -ceq 'true' -and $cells[3] -ceq 'confirmed_as_single_signal_counterexample' -and $cells[4] -ceq 'low' -and $cells[5] -ceq 'low_confidence_counterexample'
+  }
+  if (-not $counterexampleOk) {
+    Add-Issue 'Synthetic example requires S007 low-confidence counterexample'
+  }
+
+  $themeRows = @(Get-SyntheticTableRows -Content $themes -IdPattern '^T00[1-4]$')
+  $themeMap = @{}
+  foreach ($row in $themeRows) {
+    if (-not $themeMap.ContainsKey($row.Id)) {
+      $themeMap[$row.Id] = $row
+    }
+  }
+  $smallSampleOk = $themeMap.Count -eq 4
+  $hypothesisPrefix = $hypothesisLabel + ([char]0xFF1A)
+  foreach ($id in @('T002', 'T003', 'T004')) {
+    if (-not $themeMap.ContainsKey($id)) {
+      $smallSampleOk = $false
+      continue
+    }
+    $cells = @($themeMap[$id].Cells)
+    if ($cells.Count -ne 7 -or -not $cells[1].StartsWith($hypothesisPrefix, [System.StringComparison]::Ordinal)) {
+      $smallSampleOk = $false
+    }
+  }
+  if (-not $smallSampleOk) {
+    Add-Issue 'Synthetic example requires sub-five-signal themes to remain hypotheses'
+  }
+  if (-not $themeMap.ContainsKey('T004')) {
+    Add-Issue 'Synthetic example requires S007 low-confidence counterexample'
+  } else {
+    $cells = @($themeMap['T004'].Cells)
+    if ($cells.Count -ne 7 -or $cells[3].IndexOf('source_count=1', [System.StringComparison]::Ordinal) -lt 0 -or $cells[4] -cne 'S007' -or $cells[5] -cne 'low') {
+      Add-Issue 'Synthetic example requires S007 low-confidence counterexample'
+    }
+  }
+
+  $opportunityRows = @(Get-SyntheticTableRows -Content $opportunities -IdPattern '^O[0-9]{3}$')
+  if ($opportunityRows.Count -ne 1 -or $opportunityRows[0].Id -cne 'O001') {
+    Add-Issue 'Synthetic opportunity must define one three-week educational series'
+  } elseif ($opportunityRows[0].Cells.Count -ne 9 -or $opportunityRows[0].Cells[6] -cne 'S001, S002, S003, S004, S005, S006' -or $opportunityRows[0].Cells[7] -cne 'high') {
+    Add-Issue 'Synthetic opportunity positive evidence mismatch'
+  }
+  $weekRows = @(Get-SyntheticTableRows -Content $opportunities -IdPattern '^Week [123]$')
+  $weekIds = @($weekRows | ForEach-Object { $_.Id })
+  if ($weekRows.Count -ne 3 -or -not ($weekIds -ccontains 'Week 1') -or -not ($weekIds -ccontains 'Week 2') -or -not ($weekIds -ccontains 'Week 3')) {
+    Add-Issue 'Synthetic opportunity must define one three-week educational series'
+  }
+
+  if ($null -ne $loop) {
+    foreach ($token in @('check_cadence:', 'acts_when:', 'purpose:', 'skills_used:', 'loop_body:', 'self_check:', 'state_idempotency:', 'stop_on_error:', 'output:', 'manual_kill_switch:', 'human_gate:')) {
+      if ($loop.IndexOf($token, [System.StringComparison]::Ordinal) -lt 0) {
+        Add-Issue "Synthetic loop missing contract: $token"
+      }
+    }
+    $loopConfidenceTokens = @(
+      'confidence_boundary: inherits_T001_input_pattern_only',
+      'loop_effectiveness: hypothesis_H003',
+      'run_success: not_claimed'
+    )
+    $loopConfidenceOk = $true
+    foreach ($token in $loopConfidenceTokens) {
+      if ($loop.IndexOf($token, [System.StringComparison]::Ordinal) -lt 0) {
+        $loopConfidenceOk = $false
+      }
+    }
+    if (-not $loopConfidenceOk) {
+      Add-Issue 'Synthetic loop confidence boundary mismatch'
+    }
+    $canonicalDedupe = 'weekly-content-rhythm-v1|context=v1|refs=S001,S002,S003,S004,S005,S006,S007|opportunity=O001|draft=C001'
+    $loopRaw = $null
+    if ($syntheticContents.ContainsKey($expectedExamplePaths[7])) {
+      $loopRaw = $syntheticContents[$expectedExamplePaths[7]]
+    }
+    if ($null -eq $loopRaw -or $loopRaw.IndexOf($canonicalDedupe, [System.StringComparison]::Ordinal) -lt 0) {
+      Add-Issue 'Synthetic loop missing canonical dedupe material'
+    }
+  }
+
+  if ($null -ne $draft) {
+    if ([regex]::Matches($draft, ('(?m)^' + [regex]::Escape($draftStatusPhrase) + '[ \t]*$')).Count -ne 1) {
+      Add-Issue 'Synthetic draft status mismatch'
+    }
+    $draftHeadings = @(Get-MarkdownHeadings -Content $draft)
+    foreach ($heading in @($verifiedFactsHeading, $hypothesesHeading)) {
+      if (@($draftHeadings | Where-Object { $_.Text -ceq $heading }).Count -ne 1) {
+        Add-Issue "Synthetic draft missing heading: $heading"
+      }
+    }
+    foreach ($hypothesis in @('H001', 'H002', 'H003', 'H004')) {
+      if ($draft.IndexOf($hypothesis, [System.StringComparison]::Ordinal) -lt 0) {
+        Add-Issue "Synthetic draft missing hypothesis: $hypothesis"
+      }
+    }
+  }
+
+  $definedEvidence = @{}
+  foreach ($id in $signals.Keys) {
+    $definedEvidence[$id] = $true
+  }
+  $unresolvedEvidence = @{}
+  foreach ($entry in $syntheticVisible.GetEnumerator()) {
+    foreach ($match in [regex]::Matches($entry.Value, '(?<![A-Za-z0-9_])S[0-9]{3}(?![A-Za-z0-9_])')) {
+      $id = $match.Value
+      if (-not $definedEvidence.ContainsKey($id) -and -not $unresolvedEvidence.ContainsKey($id)) {
+        $unresolvedEvidence[$id] = $true
+        Add-Issue "Unresolved synthetic evidence reference: $id"
+      }
+    }
+  }
+
+  $notePaths = New-Object 'System.Collections.Generic.Dictionary[string,bool]' -ArgumentList ([System.StringComparer]::OrdinalIgnoreCase)
+  $noteBasenames = New-Object 'System.Collections.Generic.Dictionary[string,int]' -ArgumentList ([System.StringComparer]::OrdinalIgnoreCase)
+  foreach ($relative in $expectedExamplePaths) {
+    if (-not $relative.EndsWith('.md', [System.StringComparison]::OrdinalIgnoreCase)) {
+      continue
+    }
+    $withinExample = $relative.Substring($examplePrefix.Length + 1)
+    $noteKey = $withinExample.Substring(0, $withinExample.Length - 3).Replace('\', '/')
+    $notePaths[$noteKey] = $true
+    $baseName = [System.IO.Path]::GetFileName($noteKey.Replace('/', '\'))
+    if ($noteBasenames.ContainsKey($baseName)) {
+      $noteBasenames[$baseName]++
+    } else {
+      $noteBasenames[$baseName] = 1
+    }
+  }
+  foreach ($entry in $syntheticVisible.GetEnumerator()) {
+    $relative = $entry.Key
+    $withinExample = $relative.Substring($examplePrefix.Length + 1)
+    $currentKey = $withinExample.Substring(0, $withinExample.Length - 3).Replace('\', '/')
+    $currentDirectory = [System.IO.Path]::GetDirectoryName($currentKey.Replace('/', '\'))
+    if ($null -eq $currentDirectory) {
+      $currentDirectory = ''
+    } else {
+      $currentDirectory = $currentDirectory.Replace('\', '/')
+    }
+    foreach ($match in [regex]::Matches($entry.Value, '\[\[(?<inner>[^\]\r\n]+)\]\]')) {
+      $target = $match.Groups['inner'].Value.Split([char]0x7C)[0].Split([char]0x23)[0].Trim()
+      if ([string]::IsNullOrWhiteSpace($target)) {
+        continue
+      }
+      if ($target.EndsWith('.md', [System.StringComparison]::OrdinalIgnoreCase)) {
+        $target = $target.Substring(0, $target.Length - 3)
+      }
+      $resolved = $false
+      if ($target.IndexOf([char]0x2F) -ge 0 -or $target.IndexOf([char]0x5C) -ge 0) {
+        $rootCandidate = $target.TrimStart([char]0x2F, [char]0x5C).Replace('\', '/')
+        if ($notePaths.ContainsKey($rootCandidate)) {
+          $resolved = $true
+        } elseif (-not [string]::IsNullOrWhiteSpace($currentDirectory)) {
+          $localCandidate = ($currentDirectory + '/' + $rootCandidate).Replace('\', '/')
+          if ($notePaths.ContainsKey($localCandidate)) {
+            $resolved = $true
+          }
+        }
+      } elseif ($noteBasenames.ContainsKey($target) -and $noteBasenames[$target] -eq 1) {
+        $resolved = $true
+      }
+      if (-not $resolved) {
+        Add-Issue "Unresolved synthetic wikilink: $target in $relative"
+      }
+    }
+  }
+
+  foreach ($entry in $syntheticVisible.GetEnumerator()) {
+    $content = $entry.Value
+    if ([regex]::IsMatch($content, '(?im)^[ \t]*(?:-[ \t]+)?source_count:[ \t]*0[ \t]*$')) {
+      Add-Issue 'Synthetic example must not use source_count: 0'
+    }
+    $metricMatches = [regex]::Matches($content, '(?im)^[ \t]*(?:[-+*][ \t]+)?(?:keyword_volume|search_volume|keyword_difficulty|ranking|share_count|lead_count|conversion_rate|result_metric):[ \t]*(?<value>[^\r\n]*?)[ \t]*$')
+    foreach ($metricMatch in $metricMatches) {
+      $metricValue = $metricMatch.Groups['value'].Value.Trim()
+      $unknownValue = ('"\u672a\u77e5"' | ConvertFrom-Json)
+      if ($metricValue -cne 'null' -and $metricValue -cne 'unknown' -and $metricValue -cne $unknownValue) {
+        Add-Issue 'Synthetic example contains fabricated metric'
+        break
+      }
+    }
+  }
+  foreach ($entry in $syntheticContents.GetEnumerator()) {
+    $content = $entry.Value
+    if ([regex]::IsMatch($content, '(?im)(?:^|[^A-Za-z0-9_])(?:person_name|wechat_id|weixin_id|group_id|contact_detail|contact_info|session_id|conversation_id|raw_quote|verbatim_quote|quote_text)[ \t]*:')) {
+      Add-Issue 'Synthetic example contains forbidden identity or quote data'
+    }
+    if ([regex]::IsMatch($content, '(?i)[A-Z]\x3A\x5CUsers\x5C|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}')) {
+      Add-Issue 'Synthetic example contains forbidden identity or quote data'
+    }
+  }
+  if ($null -ne $input -and [regex]::IsMatch($input, '(?<![0-9])20[0-9]{2}[-/][01]?[0-9][-/][0-3]?[0-9](?![0-9])')) {
+    Add-Issue 'Synthetic input summaries must remain date-free'
   }
 }
 

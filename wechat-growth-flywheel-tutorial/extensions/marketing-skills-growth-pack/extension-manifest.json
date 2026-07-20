@@ -45,6 +45,16 @@
       "vault-overlay/10_增长增强/增长循环.md",
       "vault-overlay/10_增长增强/内容草稿/README.md"
     ],
-    "example": []
+    "example": [
+      "example/完全虚构的增强结果示例/README.md",
+      "example/完全虚构的增强结果示例/已确认脱敏聚合输入.md",
+      "example/完全虚构的增强结果示例/.agents/product-marketing.md",
+      "example/完全虚构的增强结果示例/10_增长增强/README.md",
+      "example/完全虚构的增强结果示例/10_增长增强/产品营销上下文摘要.md",
+      "example/完全虚构的增强结果示例/10_增长增强/客户信号主题.md",
+      "example/完全虚构的增强结果示例/10_增长增强/内容机会池.md",
+      "example/完全虚构的增强结果示例/10_增长增强/增长循环.md",
+      "example/完全虚构的增强结果示例/10_增长增强/内容草稿/C001-三周内容节奏草稿.md"
+    ]
   }
 }

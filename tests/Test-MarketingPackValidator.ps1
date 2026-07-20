@@ -14,6 +14,11 @@ $customerThemesName = (([char]0x5BA2) + ([char]0x6237) + ([char]0x4FE1) + ([char
 $contentOpportunitiesName = (([char]0x5185) + ([char]0x5BB9) + ([char]0x673A) + ([char]0x4F1A) + ([char]0x6C60) + '.md')
 $growthLoopName = (([char]0x589E) + ([char]0x957F) + ([char]0x5FAA) + ([char]0x73AF) + '.md')
 $contentDraftsName = (([char]0x5185) + ([char]0x5BB9) + ([char]0x8349) + ([char]0x7A3F))
+$exampleDirectoryName = (([char]0x5B8C) + ([char]0x5168) + ([char]0x865A) + ([char]0x6784) + ([char]0x7684) + ([char]0x589E) + ([char]0x5F3A) + ([char]0x7ED3) + ([char]0x679C) + ([char]0x793A) + ([char]0x4F8B))
+$confirmedInputName = (([char]0x5DF2) + ([char]0x786E) + ([char]0x8BA4) + ([char]0x8131) + ([char]0x654F) + ([char]0x805A) + ([char]0x5408) + ([char]0x8F93) + ([char]0x5165) + '.md')
+$draftExampleName = ('C001-' + ([char]0x4E09) + ([char]0x5468) + ([char]0x5185) + ([char]0x5BB9) + ([char]0x8282) + ([char]0x594F) + ([char]0x8349) + ([char]0x7A3F) + '.md')
+$hypothesisLabel = (([char]0x5F85) + ([char]0x9A8C) + ([char]0x8BC1) + ([char]0x5047) + ([char]0x8BBE))
+$draftStatusPhrase = (([char]0x672C) + ([char]0x5730) + ([char]0x8349) + ([char]0x7A3F) + ([char]0x3001) + ([char]0x672A) + ([char]0x5BA1) + ([char]0x6838) + ([char]0x3001) + ([char]0x672A) + ([char]0x53D1) + ([char]0x5E03))
 $corePersonDirectoryName = ('01_' + ([char]0x4EBA) + ([char]0x7269) + ([char]0x5E93))
 $coreDemandDirectoryName = ('02_' + ([char]0x9700) + ([char]0x6C42) + ([char]0x5E93))
 $loopInputHeading = (([char]0x8F93) + ([char]0x5165) + ([char]0x8303) + ([char]0x56F4))
@@ -32,8 +37,21 @@ $expectedOverlayPaths = @(
   ($overlayPrefix + '/' + $growthLoopName),
   ($overlayPrefix + '/' + $contentDraftsName + '/README.md')
 )
+$examplePrefix = 'example/' + $exampleDirectoryName
+$expectedExamplePaths = @(
+  ($examplePrefix + '/README.md'),
+  ($examplePrefix + '/' + $confirmedInputName),
+  ($examplePrefix + '/.agents/product-marketing.md'),
+  ($examplePrefix + '/' + $enhancementName + '/README.md'),
+  ($examplePrefix + '/' + $enhancementName + '/' + $productSummaryName),
+  ($examplePrefix + '/' + $enhancementName + '/' + $customerThemesName),
+  ($examplePrefix + '/' + $enhancementName + '/' + $contentOpportunitiesName),
+  ($examplePrefix + '/' + $enhancementName + '/' + $growthLoopName),
+  ($examplePrefix + '/' + $enhancementName + '/' + $contentDraftsName + '/' + $draftExampleName)
+)
 $extensionPackagePrefix = $extensionRelative.Replace('\', '/')
 $expectedPackageOverlayPaths = @($expectedOverlayPaths | ForEach-Object { ($extensionPackagePrefix + '/' + $_) })
+$expectedPackageExamplePaths = @($expectedExamplePaths | ForEach-Object { ($extensionPackagePrefix + '/' + $_) })
 $expectedInstallCommand = 'npx skills@1.5.19 add https://github.com/coreyhaines31/marketingskills/tree/67264763cb107d61749f418d081c56e5bcbc0209 --agent codex --copy --yes --skill product-marketing --skill customer-research --skill content-strategy --skill marketing-loops --skill copywriting'
 $script:passed = 0
 $script:skipped = 0
@@ -408,6 +426,7 @@ function Test-SourceOverlayManifests {
   $extensionManifestPath = Join-Path (Join-Path $sourcePackage $extensionRelative) 'extension-manifest.json'
   $extensionManifest = Get-Content -Raw -Encoding UTF8 -LiteralPath $extensionManifestPath | ConvertFrom-Json
   Assert-ExactStringArray -Name 'extension manifest lists exact overlay files' -Actual @($extensionManifest.files.overlay) -Expected $expectedOverlayPaths
+  Assert-ExactStringArray -Name 'extension manifest lists exact synthetic example files' -Actual @($extensionManifest.files.example) -Expected $expectedExamplePaths
 
   $packageManifestPath = Join-Path $sourcePackage 'package-manifest.json'
   $packageManifest = Get-Content -Raw -Encoding UTF8 -LiteralPath $packageManifestPath | ConvertFrom-Json
@@ -418,6 +437,10 @@ function Test-SourceOverlayManifests {
       $_ -is [string] -and ([string]$_).StartsWith($overlayPackagePrefix, [System.StringComparison]::Ordinal)
     })
     Assert-ExactStringArray -Name ("package manifest {0} lists exact overlay files" -f $phase) -Actual $actualOverlay -Expected $expectedPackageOverlayPaths
+    $actualExample = @($phaseEntries | Where-Object {
+      $_ -is [string] -and ([string]$_).StartsWith(($extensionPackagePrefix + '/example/'), [System.StringComparison]::Ordinal)
+    })
+    Assert-ExactStringArray -Name ("package manifest {0} lists exact synthetic example files" -f $phase) -Actual $actualExample -Expected $expectedPackageExamplePaths
   }
 
   $skeletonEntries = @($packageManifest.skeleton)
@@ -425,6 +448,25 @@ function Test-SourceOverlayManifests {
     $_ -is [string] -and ([string]$_).StartsWith($overlayPackagePrefix, [System.StringComparison]::Ordinal)
   })
   Assert-ExactStringArray -Name 'package manifest skeleton excludes overlay files' -Actual $skeletonOverlay -Expected @()
+  $skeletonExample = @($skeletonEntries | Where-Object {
+    $_ -is [string] -and ([string]$_).StartsWith(($extensionPackagePrefix + '/example/'), [System.StringComparison]::Ordinal)
+  })
+  Assert-ExactStringArray -Name 'package manifest skeleton excludes synthetic example files' -Actual $skeletonExample -Expected @()
+}
+
+function Test-SourceSyntheticExampleFiles {
+  $extension = Join-Path $sourcePackage $extensionRelative
+  $exampleRoot = Join-Path $extension ($examplePrefix.Replace('/', '\'))
+  $actual = @()
+  if (Test-Path -LiteralPath $exampleRoot -PathType Container) {
+    $extensionFullPath = [System.IO.Path]::GetFullPath($extension).TrimEnd('\', '/')
+    $extensionPrefixPath = $extensionFullPath + [System.IO.Path]::DirectorySeparatorChar
+    $actual = @(Get-ChildItem -LiteralPath $exampleRoot -File -Recurse -Force | ForEach-Object {
+      $_.FullName.Substring($extensionPrefixPath.Length).Replace('\', '/')
+    } | Sort-Object)
+  }
+  $expected = @($expectedExamplePaths | Sort-Object)
+  Assert-ExactStringArray -Name 'source tree contains exact nine-file synthetic example' -Actual $actual -Expected $expected
 }
 
 function Set-OverlayFieldValue {
@@ -710,11 +752,20 @@ try {
   $validatorWasMissing = -not (Test-Path -LiteralPath $validatorSource -PathType Leaf)
 
   Test-SourceOverlayManifests
+  Test-SourceSyntheticExampleFiles
+  $sourceExampleReady = $true
+  $sourceExtension = Join-Path $sourcePackage $extensionRelative
+  foreach ($relativePath in $expectedExamplePaths) {
+    if (-not (Test-Path -LiteralPath (Join-Path $sourceExtension ($relativePath.Replace('/', '\'))) -PathType Leaf)) {
+      $sourceExampleReady = $false
+      break
+    }
+  }
 
   $package = New-ValidatorSandbox 'baseline'
   Set-ExpectedOverlayManifest -Package $package
   $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-  Assert-Accepted 'baseline accepts current extension' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
+  Assert-Accepted 'baseline accepts current extension' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
 
   if (-not $validatorWasMissing) {
     $package = New-ValidatorSandbox 'crlf-baseline'
@@ -731,7 +782,7 @@ try {
       }
     }
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'baseline accepts CRLF source documents' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
+    Assert-Accepted 'baseline accepts CRLF source documents' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
 
     $package = New-ValidatorSandbox 'mixed-eol-duplicates'
     $provenancePath = Join-Path $package 'source-provenance.md'
@@ -777,6 +828,155 @@ try {
     Write-Utf8File $redistributedPath 'fixture'
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
     Assert-Rejected 'public extension rejects redistributed skill' $result @('Redistributed third-party skill')
+
+    if ($sourceExampleReady) {
+      $exampleInputRelative = $expectedExamplePaths[1]
+      $exampleAuthorityRelative = $expectedExamplePaths[2]
+      $exampleSummaryRelative = $expectedExamplePaths[4]
+      $exampleThemesRelative = $expectedExamplePaths[5]
+      $exampleOpportunitiesRelative = $expectedExamplePaths[6]
+      $exampleLoopRelative = $expectedExamplePaths[7]
+      $exampleDraftRelative = $expectedExamplePaths[8]
+
+      $package = New-ValidatorSandbox 'synthetic-version-mismatch'
+      Set-OverlayFieldValue -Package $package -RelativePath $exampleSummaryRelative -Field 'context_version' -Value 'v2'
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected 'synthetic example rejects authority mirror version mismatch' $result @('Synthetic example context version mismatch')
+
+      $package = New-ValidatorSandbox 'synthetic-version-fenced-decoy'
+      Replace-OverlayText -Package $package -RelativePath $exampleAuthorityRelative -OldText '**Document version:** v1' -NewText '**Document version:** v2'
+      Append-OverlayText -Package $package -RelativePath $exampleAuthorityRelative -Text ($codeFence + 'markdown' + [Environment]::NewLine + '**Document version:** v1' + [Environment]::NewLine + $codeFence)
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected 'synthetic authority ignores fenced version decoy' $result @('Synthetic example context version mismatch')
+
+      $package = New-ValidatorSandbox 'synthetic-authority-changelog'
+      $changelogLine = '- v1 (2026-07-19) ' + ([char]0x2014) + ' Initial context created from seven fully synthetic, de-identified signals.'
+      Replace-OverlayText -Package $package -RelativePath $exampleAuthorityRelative -OldText $changelogLine -NewText ($changelogLine + ' changed')
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected 'synthetic authority requires exact v1 changelog' $result @('Synthetic authority changelog mismatch')
+
+      $package = New-ValidatorSandbox 'synthetic-changelog-fenced-decoy'
+      Replace-OverlayText -Package $package -RelativePath $exampleAuthorityRelative -OldText $changelogLine -NewText ($changelogLine + ' changed')
+      Append-OverlayText -Package $package -RelativePath $exampleAuthorityRelative -Text ($codeFence + 'markdown' + [Environment]::NewLine + $changelogLine + [Environment]::NewLine + $codeFence)
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected 'synthetic authority ignores fenced changelog decoy' $result @('Synthetic authority changelog mismatch')
+
+      $publicFieldMutations = @(
+        [pscustomobject]@{ Sandbox = 'synthetic-theme-confidence-scheme'; Name = 'synthetic theme requires marketing confidence scheme'; Relative = $exampleThemesRelative; Field = 'confidence_scheme'; Value = 'marketing-v2'; Expected = 'Invalid synthetic output field: confidence_scheme' },
+        [pscustomobject]@{ Sandbox = 'synthetic-opportunity-identity'; Name = 'synthetic opportunity rejects pending identity'; Relative = $exampleOpportunitiesRelative; Field = 'identity_pending'; Value = 'true'; Expected = 'Invalid synthetic output field: identity_pending' },
+        [pscustomobject]@{ Sandbox = 'synthetic-loop-approval'; Name = 'synthetic loop keeps user approval false'; Relative = $exampleLoopRelative; Field = 'user_approved'; Value = 'true'; Expected = 'Invalid synthetic output field: user_approved' },
+        [pscustomobject]@{ Sandbox = 'synthetic-draft-action'; Name = 'synthetic draft keeps external action none'; Relative = $exampleDraftRelative; Field = 'external_action'; Value = 'publish'; Expected = 'Invalid synthetic output field: external_action' }
+      )
+      foreach ($fixture in $publicFieldMutations) {
+        $package = New-ValidatorSandbox $fixture.Sandbox
+        Set-OverlayFieldValue -Package $package -RelativePath $fixture.Relative -Field $fixture.Field -Value $fixture.Value
+        $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+        Assert-Rejected $fixture.Name $result @($fixture.Expected)
+      }
+
+      $package = New-ValidatorSandbox 'synthetic-six-independent-signals'
+      Replace-OverlayText -Package $package -RelativePath $exampleInputRelative -OldText '| S006 | true |' -NewText '| S006 | false |'
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected 'synthetic example requires six independent confirmed signals' $result @('Synthetic example requires six independent confirmed recurring signals')
+
+      $package = New-ValidatorSandbox 'synthetic-low-confidence-counterexample'
+      Replace-OverlayText -Package $package -RelativePath $exampleInputRelative -OldText 'confirmed_as_single_signal_counterexample' -NewText 'confirmed_deidentified'
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected 'synthetic example preserves S007 low-confidence counterexample' $result @('Synthetic example requires S007 low-confidence counterexample')
+
+      $package = New-ValidatorSandbox 'synthetic-small-sample-hypothesis'
+      $t004Prefix = '| T004 | ' + $hypothesisLabel + ([char]0xFF1A)
+      Replace-OverlayText -Package $package -RelativePath $exampleThemesRelative -OldText $t004Prefix -NewText '| T004 | '
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected 'synthetic sub-five-signal themes remain hypotheses' $result @('Synthetic example requires sub-five-signal themes to remain hypotheses')
+
+      $package = New-ValidatorSandbox 'synthetic-small-sample-exact-prefix'
+      $t004Prefix = '| T004 | ' + $hypothesisLabel + ([char]0xFF1A)
+      Replace-OverlayText -Package $package -RelativePath $exampleThemesRelative -OldText $t004Prefix -NewText ('| T004 | ' + $hypothesisLabel + 'X')
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected 'synthetic sub-five-signal themes require exact hypothesis prefix' $result @('Synthetic example requires sub-five-signal themes to remain hypotheses')
+
+      $package = New-ValidatorSandbox 'synthetic-source-count-zero'
+      Set-OverlayFieldValue -Package $package -RelativePath $exampleOpportunitiesRelative -Field 'source_count' -Value '0'
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected 'synthetic example rejects source count zero' $result @('Synthetic example must not use source_count: 0')
+
+      $package = New-ValidatorSandbox 'synthetic-unresolved-reference'
+      Set-OverlayFieldValue -Package $package -RelativePath $exampleDraftRelative -Field 'evidence_refs' -Value '[S001, S002, S003, S004, S005, S006, S007, S999]'
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected 'synthetic example rejects unresolved evidence reference' $result @('Unresolved synthetic evidence reference: S999')
+
+      $package = New-ValidatorSandbox 'synthetic-draft-status'
+      Replace-OverlayText -Package $package -RelativePath $exampleDraftRelative -OldText $draftStatusPhrase -NewText ($draftStatusPhrase.Substring(0, $draftStatusPhrase.Length - 4))
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected 'synthetic draft requires local unreviewed unpublished status' $result @('Synthetic draft status mismatch')
+
+      $package = New-ValidatorSandbox 'synthetic-draft-status-fenced-decoy'
+      Replace-OverlayText -Package $package -RelativePath $exampleDraftRelative -OldText $draftStatusPhrase -NewText ($draftStatusPhrase.Substring(0, $draftStatusPhrase.Length - 4))
+      Append-OverlayText -Package $package -RelativePath $exampleDraftRelative -Text ($codeFence + 'text' + [Environment]::NewLine + $draftStatusPhrase + [Environment]::NewLine + $codeFence)
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected 'synthetic draft ignores fenced status decoy' $result @('Synthetic draft status mismatch')
+
+      $package = New-ValidatorSandbox 'synthetic-loop-kill-switch'
+      Replace-OverlayText -Package $package -RelativePath $exampleLoopRelative -OldText 'manual_kill_switch:' -NewText 'removed_kill_switch:'
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected 'synthetic loop requires manual kill switch' $result @('Synthetic loop missing contract: manual_kill_switch:')
+
+      $package = New-ValidatorSandbox 'synthetic-loop-confidence-boundary'
+      $loopPath = Get-OverlayFilePath -Package $package -RelativePath $exampleLoopRelative
+      $loopContent = Get-Content -Raw -Encoding UTF8 -LiteralPath $loopPath
+      $hypothesisToken = 'loop_effectiveness: hypothesis_H003'
+      if ($loopContent.IndexOf($hypothesisToken, [System.StringComparison]::Ordinal) -ge 0) {
+        $loopContent = $loopContent.Replace($hypothesisToken, 'loop_effectiveness: proven')
+      } else {
+        $loopContent = $loopContent.TrimEnd("`r", "`n") + [Environment]::NewLine + 'loop_effectiveness: proven' + [Environment]::NewLine
+      }
+      Write-Utf8File $loopPath $loopContent
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected 'synthetic loop preserves unproven H003 confidence boundary' $result @('Synthetic loop confidence boundary mismatch')
+
+      $package = New-ValidatorSandbox 'synthetic-three-week-series'
+      Replace-OverlayText -Package $package -RelativePath $exampleOpportunitiesRelative -OldText '| Week 3 |' -NewText '| Week X |'
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected 'synthetic opportunity requires one three-week educational series' $result @('Synthetic opportunity must define one three-week educational series')
+
+      $package = New-ValidatorSandbox 'synthetic-fabricated-volume'
+      Append-OverlayText -Package $package -RelativePath $exampleOpportunitiesRelative -Text 'keyword_volume: 1000'
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected 'synthetic example rejects fabricated performance metric' $result @('Synthetic example contains fabricated metric')
+
+      $package = New-ValidatorSandbox 'synthetic-fabricated-zero-volume'
+      Append-OverlayText -Package $package -RelativePath $exampleOpportunitiesRelative -Text 'keyword_volume: 0'
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected 'synthetic example rejects zero performance metric' $result @('Synthetic example contains fabricated metric')
+
+      $package = New-ValidatorSandbox 'synthetic-fenced-reference-control'
+      Append-OverlayText -Package $package -RelativePath $exampleDraftRelative -Text ($codeFence + 'text' + [Environment]::NewLine + 'S999' + [Environment]::NewLine + $codeFence)
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Accepted 'synthetic evidence scan ignores fenced reference decoy' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
+
+      $package = New-ValidatorSandbox 'synthetic-forbidden-identity'
+      Append-OverlayText -Package $package -RelativePath $exampleInputRelative -Text 'wechat_id: wx_fixture'
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected 'synthetic example rejects contact or identity data' $result @('Synthetic example contains forbidden identity or quote data')
+
+      $package = New-ValidatorSandbox 'synthetic-redistributed-skill-path'
+      $skillPath = Get-OverlayFilePath -Package $package -RelativePath ($examplePrefix + '/.agents/skills/fake/README.md')
+      Write-Utf8File $skillPath 'fixture'
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected 'synthetic example rejects redistributed skills directory' $result @('Redistributed third-party skill')
+
+      $package = New-ValidatorSandbox 'synthetic-rogue-authority-path'
+      $rogueRelative = $examplePrefix + '/other/.agents/product-marketing.md'
+      $roguePath = Get-OverlayFilePath -Package $package -RelativePath $rogueRelative
+      Write-Utf8File $roguePath 'fixture'
+      $manifestPath = Join-Path (Join-Path $package $extensionRelative) 'extension-manifest.json'
+      $manifest = Get-Content -Raw -Encoding UTF8 -LiteralPath $manifestPath | ConvertFrom-Json
+      $manifest.files.example = @($manifest.files.example) + @($rogueRelative)
+      Write-Utf8File $manifestPath ($manifest | ConvertTo-Json -Depth 8)
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected 'product marketing authority is limited to the synthetic example path' $result @('Product marketing authority is only allowed at synthetic example path')
+    }
 
     $package = New-ValidatorSandbox 'missing-overlay-file'
     Set-ExpectedOverlayManifest -Package $package
@@ -1133,7 +1333,7 @@ try {
     $ordinaryWrapperProse = 'Review **user_approved** in prose: true is not a field assignment. The ' + ([string][char]0x60) + 'external_action' + ([string][char]0x60) + ' name is documentation only. [user_approved](https://example.invalid/a_(b)) and [external_action](https://example.invalid/a_\)) are reference links.'
     Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text $ordinaryWrapperProse
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'overlay safety scan ignores ordinary wrapped-key prose' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
+    Assert-Accepted 'overlay safety scan ignores ordinary wrapped-key prose' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
 
     $safeAssignmentControls = @(
       [pscustomobject]@{
@@ -1192,7 +1392,7 @@ try {
       Set-ExpectedOverlayManifest -Package $package
       Append-OverlayText -Package $package -RelativePath $expectedOverlayPaths[0] -Text $fixture.Text
       $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-      Assert-Accepted $fixture.Name $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
+      Assert-Accepted $fixture.Name $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
     }
 
     $package = New-ValidatorSandbox 'overlay-readme-fence-literal-comment-opener'
@@ -1201,7 +1401,7 @@ try {
     $literalCommentFence = $codeFence + 'text' + [Environment]::NewLine + '<!--' + [Environment]::NewLine + $codeFence
     Insert-AfterOverlayFrontmatter -Package $package -RelativePath $overlayReadmeRelative -Text $literalCommentFence
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'overlay visible text ignores literal comment opener inside fence' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
+    Assert-Accepted 'overlay visible text ignores literal comment opener inside fence' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
 
     $package = New-ValidatorSandbox 'overlay-readme-indented-code-literal-comment-opener'
     Set-ExpectedOverlayManifest -Package $package
@@ -1210,7 +1410,7 @@ try {
     $indentedLiteralComment = '## Fixture boundary' + [Environment]::NewLine + '    <!--' + [Environment]::NewLine + '    hidden fixture' + [Environment]::NewLine + '.agents/product-marketing.md authoritative context'
     Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text $indentedLiteralComment
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'overlay visible text ignores literal comment opener inside indented code' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
+    Assert-Accepted 'overlay visible text ignores literal comment opener inside indented code' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
 
     $indentedCodeFixtures = @(
       [pscustomobject]@{
@@ -1367,7 +1567,7 @@ try {
     $visibleListContinuation = '- fixture' + [Environment]::NewLine + '    .agents/product-marketing.md authoritative context'
     Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text $visibleListContinuation
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'overlay visible text keeps legal list continuation prose' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
+    Assert-Accepted 'overlay visible text keeps legal list continuation prose' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
 
     $package = New-ValidatorSandbox 'overlay-readme-visible-paragraph-continuation'
     Set-ExpectedOverlayManifest -Package $package
@@ -1376,7 +1576,7 @@ try {
     $visibleParagraphContinuation = 'fixture paragraph' + [Environment]::NewLine + '    .agents/product-marketing.md authoritative context'
     Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text $visibleParagraphContinuation
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'overlay visible text keeps paragraph continuation prose' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
+    Assert-Accepted 'overlay visible text keeps paragraph continuation prose' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
 
     $blockquoteIndentedCodeFixtures = @(
       [pscustomobject]@{
@@ -1422,7 +1622,7 @@ try {
     Replace-OverlayText -Package $package -RelativePath $loopRelative -OldText 'check_cadence:' -NewText 'removed_cadence:'
     Append-OverlayText -Package $package -RelativePath $loopRelative -Text ('> ' + ([string][char]0x09) + 'check_cadence:')
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'overlay keeps blockquote space-plus-tab prose visible' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
+    Assert-Accepted 'overlay keeps blockquote space-plus-tab prose visible' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
 
     $package = New-ValidatorSandbox 'overlay-readme-blockquote-code-outdent'
     Set-ExpectedOverlayManifest -Package $package
@@ -1431,7 +1631,7 @@ try {
     $blockquoteOutdent = '>' + [Environment]::NewLine + '>     hidden fixture' + [Environment]::NewLine + '> .agents/product-marketing.md authoritative context'
     Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text $blockquoteOutdent
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'overlay visible text resumes after blockquote indented code outdent' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
+    Assert-Accepted 'overlay visible text resumes after blockquote indented code outdent' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
 
     $package = New-ValidatorSandbox 'overlay-readme-visible-blockquote-prose'
     Set-ExpectedOverlayManifest -Package $package
@@ -1439,7 +1639,7 @@ try {
     Replace-OverlayText -Package $package -RelativePath $overlayReadmeRelative -OldText '.agents/product-marketing.md' -NewText '.agents/context.md'
     Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text '> .agents/product-marketing.md authoritative context'
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'overlay visible text keeps ordinary blockquote prose' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
+    Assert-Accepted 'overlay visible text keeps ordinary blockquote prose' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
 
     $package = New-ValidatorSandbox 'overlay-readme-fenced-authority-decoy'
     Set-ExpectedOverlayManifest -Package $package
@@ -1477,7 +1677,7 @@ try {
     $exactCloseControl = $quotedFence + 'text' + [Environment]::NewLine + '> hidden fixture' + [Environment]::NewLine + $quotedFence + [Environment]::NewLine + '.agents/product-marketing.md authoritative context'
     Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text $exactCloseControl
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'overlay exact quote-depth fence close resumes visible outdent' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
+    Assert-Accepted 'overlay exact quote-depth fence close resumes visible outdent' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
 
     $package = New-ValidatorSandbox 'overlay-readme-reference-definition-authority-decoy'
     Set-ExpectedOverlayManifest -Package $package
@@ -1525,7 +1725,7 @@ try {
     $multilineReferenceRecovery = '[fixture]:' + [Environment]::NewLine + '  https://example.invalid/path' + [Environment]::NewLine + '  "hidden title"' + [Environment]::NewLine + '.agents/product-marketing.md authoritative context'
     Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text $multilineReferenceRecovery
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'overlay visible text resumes after multiline reference definition' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
+    Assert-Accepted 'overlay visible text resumes after multiline reference definition' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
 
     $package = New-ValidatorSandbox 'overlay-readme-inline-link-destination-authority-decoy'
     Set-ExpectedOverlayManifest -Package $package
@@ -1557,7 +1757,7 @@ try {
     Replace-OverlayText -Package $package -RelativePath $overlayReadmeRelative -OldText '.agents/product-marketing.md' -NewText '.agents/context.md'
     Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text ('[.agents/product-marketing.md authoritative context](https://example.invalid/fixture "hidden title")')
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'overlay README accepts authority contract in visible link label' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
+    Assert-Accepted 'overlay README accepts authority contract in visible link label' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
 
     $package = New-ValidatorSandbox 'overlay-readme-comment-mirror-decoy'
     Set-ExpectedOverlayManifest -Package $package
@@ -1984,7 +2184,7 @@ try {
     }
     Write-Utf8File $readmePath $readme
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'structured records remain inside nested subsections' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
+    Assert-Accepted 'structured records remain inside nested subsections' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
 
     $package = New-ValidatorSandbox 'fenced-heading-text'
     $readmePath = Join-Path (Join-Path $package $extensionRelative) 'README.md'
@@ -2005,7 +2205,7 @@ try {
     ) -join [Environment]::NewLine
     Write-Utf8File $readmePath ($readme + [Environment]::NewLine + $fixture + [Environment]::NewLine)
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'source documents ignore heading text inside fenced code' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
+    Assert-Accepted 'source documents ignore heading text inside fenced code' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
 
     $tick = [string][char]0x60
     $backtickFence = $tick + $tick + $tick
@@ -2034,7 +2234,7 @@ try {
     ) -join [Environment]::NewLine
     Write-Utf8File $readmePath ($readme + [Environment]::NewLine + $fixture + [Environment]::NewLine)
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'source documents ignore headings inside list-contained fenced code' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
+    Assert-Accepted 'source documents ignore headings inside list-contained fenced code' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
 
     $package = New-ValidatorSandbox 'list-contained-fence-close-recovery'
     $readmePath = Join-Path (Join-Path $package $extensionRelative) 'README.md'
@@ -2151,7 +2351,7 @@ try {
     ) -join [Environment]::NewLine
     Write-Utf8File $readmePath ($readme + [Environment]::NewLine + $fixture + [Environment]::NewLine)
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'ended list does not capture later top-level indented fence' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
+    Assert-Accepted 'ended list does not capture later top-level indented fence' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
 
     $package = New-ValidatorSandbox 'top-level-unclosed-fence'
     $readmePath = Join-Path (Join-Path $package $extensionRelative) 'README.md'
@@ -2168,7 +2368,7 @@ try {
     ) -join [Environment]::NewLine
     Write-Utf8File $readmePath ($readme + [Environment]::NewLine + $fixture + [Environment]::NewLine)
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'top-level unclosed fence remains open to EOF' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
+    Assert-Accepted 'top-level unclosed fence remains open to EOF' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
 
     $package = New-ValidatorSandbox 'extension-junction'
     $extensionPath = Join-Path $package $extensionRelative
