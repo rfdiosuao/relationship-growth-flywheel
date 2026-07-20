@@ -417,6 +417,76 @@ function Get-SyntheticTableRows {
   }
 }
 
+function Get-SyntheticTableDataRows {
+  param(
+    [string]$Content,
+    [string]$Label,
+    [string]$Heading,
+    [string]$ExpectedHeader
+  )
+
+  if ($null -eq $Content) {
+    return
+  }
+
+  $section = Get-MarkdownSectionBody -Content $Content -Label $Label -Heading $Heading
+  if ($null -eq $section) {
+    return
+  }
+
+  $expectedHeaderCells = @(Get-NormalizedMarkdownTableCells -Line $ExpectedHeader | ForEach-Object { ([string]$_).Trim() })
+  $lines = $section.Split([char]0x0A)
+  $headerIndexes = @()
+  for ($index = 0; $index -lt $lines.Count; $index++) {
+    $cells = @(Get-NormalizedMarkdownTableCells -Line ([string]$lines[$index]) | ForEach-Object { ([string]$_).Trim() })
+    if ($cells.Count -ne $expectedHeaderCells.Count) {
+      continue
+    }
+    $matchesHeader = $true
+    for ($cellIndex = 0; $cellIndex -lt $cells.Count; $cellIndex++) {
+      if ([string]$cells[$cellIndex] -cne [string]$expectedHeaderCells[$cellIndex]) {
+        $matchesHeader = $false
+        break
+      }
+    }
+    if ($matchesHeader) {
+      $headerIndexes += $index
+    }
+  }
+
+  if ($headerIndexes.Count -ne 1) {
+    Add-Issue "Synthetic table header mismatch: $Label"
+    return
+  }
+
+  $headerIndex = [int]$headerIndexes[0]
+  if (($headerIndex + 1) -ge $lines.Count) {
+    Add-Issue "Synthetic table separator mismatch: $Label"
+    return
+  }
+  $separatorCells = @(Get-NormalizedMarkdownTableCells -Line ([string]$lines[$headerIndex + 1]) | ForEach-Object { ([string]$_).Trim() })
+  if ($separatorCells.Count -ne $expectedHeaderCells.Count -or -not (Test-MarkdownTableDelimiterRow -Cells $separatorCells)) {
+    Add-Issue "Synthetic table separator mismatch: $Label"
+    return
+  }
+
+  for ($index = $headerIndex + 2; $index -lt $lines.Count; $index++) {
+    $line = [string]$lines[$index]
+    if ([string]::IsNullOrWhiteSpace($line)) {
+      break
+    }
+    $cells = @(Get-NormalizedMarkdownTableCells -Line $line | ForEach-Object { ([string]$_).Trim() })
+    if ($cells.Count -lt 2) {
+      break
+    }
+    if ($cells.Count -ne $expectedHeaderCells.Count) {
+      Add-Issue "Synthetic table row shape mismatch: $Label"
+      continue
+    }
+    Write-Output ([pscustomobject]@{ Cells = @($cells) })
+  }
+}
+
 function Test-AsciiIdentifierCharacter {
   param([char]$Character)
 
@@ -2823,34 +2893,116 @@ if ($extensionPathSafe) {
     Add-Issue 'Synthetic example requires S007 low-confidence counterexample'
   }
 
-  $themeRows = @(Get-SyntheticTableRows -Content $themes -IdPattern '^T00[1-4]$')
-  $themeMap = @{}
+  $themeRows = @(Get-SyntheticTableDataRows -Content $themes -Label $expectedExamplePaths[5] -Heading $themeTableHeading -ExpectedHeader $themeTableHeader)
+  $themeMap = New-Object 'System.Collections.Generic.Dictionary[string,object]' -ArgumentList ([System.StringComparer]::Ordinal)
+  $themeContracts = New-Object 'System.Collections.Generic.Dictionary[string,object]' -ArgumentList ([System.StringComparer]::Ordinal)
+  $themeSampleMismatch = New-Object 'System.Collections.Generic.Dictionary[string,bool]' -ArgumentList ([System.StringComparer]::Ordinal)
+  $expectedThemeIds = @('T001', 'T002', 'T003', 'T004')
+  $hypothesisPrefix = $hypothesisLabel + ([char]0xFF1A)
+  $themeScopePattern = '^fully_synthetic_deidentified_aggregate' + [regex]::Escape([string][char]0xFF1B) + 'source_count=(?<count>[1-9][0-9]*)$'
   foreach ($row in $themeRows) {
-    if (-not $themeMap.ContainsKey($row.Id)) {
-      $themeMap[$row.Id] = $row
+    $cells = @($row.Cells)
+    $id = [string]$cells[0]
+    if (-not ($expectedThemeIds -ccontains $id)) {
+      Add-Issue "Unexpected synthetic theme ID: $id"
+      continue
+    }
+    if ($themeMap.ContainsKey($id)) {
+      Add-Issue "Duplicate synthetic theme ID: $id"
+      continue
+    }
+    $themeMap[$id] = $row
+
+    $sourceCount = -1
+    $sourceCountOk = $false
+    $refs = @()
+    $refsOk = $true
+    $confidence = ''
+    if ($cells.Count -eq 7) {
+      $scopeMatch = [regex]::Match([string]$cells[3], $themeScopePattern)
+      if ($scopeMatch.Success) {
+        $sourceCountOk = [int]::TryParse($scopeMatch.Groups['count'].Value, [ref]$sourceCount)
+      }
+      $refSet = New-Object 'System.Collections.Generic.Dictionary[string,bool]' -ArgumentList ([System.StringComparer]::Ordinal)
+      foreach ($rawRef in ([string]$cells[4]).Split([char]0x2C)) {
+        $ref = ([string]$rawRef).Trim()
+        if ([string]::IsNullOrWhiteSpace($ref)) {
+          $refsOk = $false
+          continue
+        }
+        $refs += $ref
+        if ($refSet.ContainsKey($ref)) {
+          $refsOk = $false
+        } else {
+          $refSet[$ref] = $true
+        }
+        if (-not $signals.ContainsKey($ref)) {
+          $refsOk = $false
+        }
+      }
+      if (-not $sourceCountOk -or -not $refsOk -or $sourceCount -ne $refSet.Count) {
+        $themeSampleMismatch[$id] = $true
+      }
+      $confidence = [string]$cells[5]
+    } else {
+      $themeSampleMismatch[$id] = $true
+    }
+
+    $themeContracts[$id] = [pscustomobject]@{
+      Cells = @($cells)
+      SourceCount = $sourceCount
+      SourceCountOk = $sourceCountOk
+      Refs = @($refs)
+      Confidence = $confidence
     }
   }
-  $smallSampleOk = $themeMap.Count -eq 4
-  $hypothesisPrefix = $hypothesisLabel + ([char]0xFF1A)
-  foreach ($id in @('T002', 'T003', 'T004')) {
-    if (-not $themeMap.ContainsKey($id)) {
+
+  $smallSampleOk = $themeRows.Count -eq 4 -and $themeMap.Count -eq 4
+  foreach ($id in $expectedThemeIds) {
+    if (-not $themeContracts.ContainsKey($id)) {
       $smallSampleOk = $false
       continue
     }
-    $cells = @($themeMap[$id].Cells)
-    if ($cells.Count -ne 7 -or -not $cells[1].StartsWith($hypothesisPrefix, [System.StringComparison]::Ordinal)) {
+    $contract = $themeContracts[$id]
+    if ($contract.SourceCountOk -and $contract.SourceCount -lt 5 -and (-not $contract.Cells[1].StartsWith($hypothesisPrefix, [System.StringComparison]::Ordinal) -or $contract.Confidence -ceq 'high')) {
       $smallSampleOk = $false
     }
   }
   if (-not $smallSampleOk) {
     Add-Issue 'Synthetic example requires sub-five-signal themes to remain hypotheses'
   }
-  if (-not $themeMap.ContainsKey('T004')) {
+
+  $expectedThemeContracts = @{
+    T001 = [pscustomobject]@{ SourceCount = 6; Refs = 'S001,S002,S003,S004,S005,S006'; Confidence = 'high'; Hypothesis = $false }
+    T002 = [pscustomobject]@{ SourceCount = 3; Refs = 'S001,S003,S004'; Confidence = 'medium'; Hypothesis = $true }
+    T003 = [pscustomobject]@{ SourceCount = 3; Refs = 'S002,S005,S006'; Confidence = 'medium'; Hypothesis = $true }
+    T004 = [pscustomobject]@{ SourceCount = 1; Refs = 'S007'; Confidence = 'low'; Hypothesis = $true }
+  }
+  $t004CounterexampleLabel = ('"\u5355\u4fe1\u53f7\u4f4e\u7f6e\u4fe1\u53cd\u4f8b"' | ConvertFrom-Json)
+  $t004Ok = $false
+  foreach ($id in $expectedThemeIds) {
+    if (-not $themeContracts.ContainsKey($id)) {
+      $themeSampleMismatch[$id] = $true
+      continue
+    }
+    $contract = $themeContracts[$id]
+    $expected = $expectedThemeContracts[$id]
+    $isHypothesis = $contract.Cells.Count -eq 7 -and $contract.Cells[1].StartsWith($hypothesisPrefix, [System.StringComparison]::Ordinal)
+    $mappingOk = $contract.Cells.Count -eq 7 -and $contract.SourceCountOk -and $contract.SourceCount -eq $expected.SourceCount -and (@($contract.Refs) -join ',') -ceq $expected.Refs -and $contract.Confidence -ceq $expected.Confidence -and [string]$contract.Cells[6] -ceq 'false' -and $isHypothesis -eq $expected.Hypothesis
+    if ($id -ceq 'T004') {
+      $t004Ok = $mappingOk -and [regex]::IsMatch([string]$contract.Cells[2], [regex]::Escape($t004CounterexampleLabel))
+      $mappingOk = $t004Ok
+    }
+    if (-not $mappingOk) {
+      $themeSampleMismatch[$id] = $true
+    }
+  }
+  if (-not $t004Ok) {
     Add-Issue 'Synthetic example requires S007 low-confidence counterexample'
-  } else {
-    $cells = @($themeMap['T004'].Cells)
-    if ($cells.Count -ne 7 -or $cells[3].IndexOf('source_count=1', [System.StringComparison]::Ordinal) -lt 0 -or $cells[4] -cne 'S007' -or $cells[5] -cne 'low') {
-      Add-Issue 'Synthetic example requires S007 low-confidence counterexample'
+  }
+  foreach ($id in $expectedThemeIds) {
+    if ($themeSampleMismatch.ContainsKey($id)) {
+      Add-Issue "Synthetic theme sample contract mismatch: $id"
     }
   }
 
@@ -2883,8 +3035,18 @@ if ($extensionPathSafe) {
         $loopConfidenceOk = $false
       }
     }
+    $expectedLoopConfidenceStatement = ('"- frontmatter \u7684 confidence: high \u4ec5\u7ee7\u627f T001 \u8f93\u5165\u6a21\u5f0f\u4e00\u81f4\u6027\uff1b\u5b83\u4e0d\u8bc1\u660e\u5faa\u73af\u6709\u6548\uff0c\u4e5f\u4e0d\u8bc1\u660e\u5faa\u73af\u66fe\u6210\u529f\u8fd0\u884c\u3002H003 \u4ecd\u662f\u5f85\u9a8c\u8bc1\u5047\u8bbe\u3002"' | ConvertFrom-Json)
+    $confidenceBoundarySection = Get-MarkdownSectionBody -Content $loop -Label $expectedExamplePaths[7] -Heading 'Confidence boundary'
+    if ($null -eq $confidenceBoundarySection -or [regex]::Matches($confidenceBoundarySection, ('(?m)^' + [regex]::Escape($expectedLoopConfidenceStatement) + '[ \t]*$')).Count -ne 1) {
+      $loopConfidenceOk = $false
+    }
     if (-not $loopConfidenceOk) {
       Add-Issue 'Synthetic loop confidence boundary mismatch'
+    }
+    $expectedExternalStopStatement = ('"- \u5916\u90e8\u52a8\u4f5c\u505c\u6b62\u8fb9\u754c\uff1a\u4efb\u4f55\u53d1\u9001\u3001\u53d1\u5e03\u3001\u82b1\u8d39\u3001\u8054\u7cfb\u3001\u4ecb\u7ecd\u3001\u62a5\u4ef7\u3001\u64ae\u5408\u6216\u4fee\u6539\u7ebf\u4e0a\u8bbe\u7f6e\u7684\u8bf7\u6c42\u90fd\u7acb\u5373\u505c\u6b62\u3002"' | ConvertFrom-Json)
+    $stopSection = Get-MarkdownSectionBody -Content $loop -Label $expectedExamplePaths[7] -Heading 'Stop / bail-out'
+    if ($null -eq $stopSection -or [regex]::Matches($stopSection, ('(?m)^' + [regex]::Escape($expectedExternalStopStatement) + '[ \t]*$')).Count -ne 1) {
+      Add-Issue 'Synthetic loop external action stop boundary mismatch'
     }
     $canonicalDedupe = 'weekly-content-rhythm-v1|context=v1|refs=S001,S002,S003,S004,S005,S006,S007|opportunity=O001|draft=C001'
     $loopRaw = $null

@@ -896,6 +896,41 @@ try {
       $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
       Assert-Rejected 'synthetic sub-five-signal themes require exact hypothesis prefix' $result @('Synthetic example requires sub-five-signal themes to remain hypotheses')
 
+      $package = New-ValidatorSandbox 'synthetic-theme-count-ref-consistency'
+      $t001Sample = 'fully_synthetic_deidentified_aggregate' + ([char]0xFF1B) + 'source_count=6 | S001, S002, S003, S004, S005, S006 | high'
+      $t001ReducedSample = 'fully_synthetic_deidentified_aggregate' + ([char]0xFF1B) + 'source_count=1 | S001 | high'
+      Replace-OverlayText -Package $package -RelativePath $exampleThemesRelative -OldText $t001Sample -NewText $t001ReducedSample
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected 'synthetic T001 rejects high-confidence single-source remapping' $result @('Synthetic theme sample contract mismatch: T001')
+
+      $package = New-ValidatorSandbox 'synthetic-duplicate-theme-id'
+      $t004Prefix = '| T004 | ' + $hypothesisLabel + ([char]0xFF1A)
+      Replace-OverlayText -Package $package -RelativePath $exampleThemesRelative -OldText $t004Prefix -NewText ('| T001 | ' + $hypothesisLabel + ([char]0xFF1A))
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected 'synthetic theme IDs must remain unique' $result @('Duplicate synthetic theme ID: T001')
+
+      $package = New-ValidatorSandbox 'synthetic-t002-reference-mapping'
+      $t002Mapping = 'source_count=3 | S001, S003, S004 | medium | false'
+      Replace-OverlayText -Package $package -RelativePath $exampleThemesRelative -OldText $t002Mapping -NewText 'source_count=3 | S001, S002, S003 | medium | false'
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected 'synthetic T002 preserves exact evidence mapping' $result @('Synthetic theme sample contract mismatch: T002')
+
+      $package = New-ValidatorSandbox 'synthetic-t003-confidence-mapping'
+      $t003Mapping = 'source_count=3 | S002, S005, S006 | medium | false'
+      Replace-OverlayText -Package $package -RelativePath $exampleThemesRelative -OldText $t003Mapping -NewText 'source_count=3 | S002, S005, S006 | low | false'
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected 'synthetic T003 preserves medium confidence mapping' $result @('Synthetic theme sample contract mismatch: T003')
+
+      $package = New-ValidatorSandbox 'synthetic-theme-identity-pending'
+      Replace-OverlayText -Package $package -RelativePath $exampleThemesRelative -OldText ($t001Sample + ' | false |') -NewText ($t001Sample + ' | true |')
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected 'synthetic theme rows keep identity pending false' $result @('Synthetic theme sample contract mismatch: T001')
+
+      $package = New-ValidatorSandbox 'synthetic-theme-count-ref-mismatch'
+      Replace-OverlayText -Package $package -RelativePath $exampleThemesRelative -OldText $t002Mapping -NewText 'source_count=2 | S001, S003, S004 | medium | false'
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected 'synthetic theme source count equals unique reference count' $result @('Synthetic theme sample contract mismatch: T002')
+
       $package = New-ValidatorSandbox 'synthetic-source-count-zero'
       Set-OverlayFieldValue -Package $package -RelativePath $exampleOpportunitiesRelative -Field 'source_count' -Value '0'
       $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
@@ -934,6 +969,42 @@ try {
       Write-Utf8File $loopPath $loopContent
       $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
       Assert-Rejected 'synthetic loop preserves unproven H003 confidence boundary' $result @('Synthetic loop confidence boundary mismatch')
+
+      $loopConfidenceStatementPattern = '(?m)^-[ \t]+frontmatter[^\r\n]*confidence: high[^\r\n]*T001[^\r\n]*H003[^\r\n]*$'
+
+      $package = New-ValidatorSandbox 'synthetic-loop-confidence-statement-missing'
+      $loopPath = Get-OverlayFilePath -Package $package -RelativePath $exampleLoopRelative
+      $loopContent = Get-Content -Raw -Encoding UTF8 -LiteralPath $loopPath
+      $loopConfidenceStatementRegex = New-Object System.Text.RegularExpressions.Regex($loopConfidenceStatementPattern)
+      if ($loopConfidenceStatementRegex.Matches($loopContent).Count -ne 1) {
+        throw 'Missing synthetic loop confidence statement fixture'
+      }
+      Write-Utf8File $loopPath ($loopConfidenceStatementRegex.Replace($loopContent, '', 1))
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected 'synthetic loop requires explicit confidence inheritance statement' $result @('Synthetic loop confidence boundary mismatch')
+
+      $package = New-ValidatorSandbox 'synthetic-loop-confidence-statement-tampered'
+      $loopPath = Get-OverlayFilePath -Package $package -RelativePath $exampleLoopRelative
+      $loopContent = Get-Content -Raw -Encoding UTF8 -LiteralPath $loopPath
+      $loopConfidenceStatementMatch = [regex]::Match($loopContent, $loopConfidenceStatementPattern)
+      if (-not $loopConfidenceStatementMatch.Success) {
+        throw 'Missing synthetic loop confidence statement fixture'
+      }
+      $tamperedConfidenceStatement = $loopConfidenceStatementMatch.Value.Replace('T001', 'T002')
+      Write-Utf8File $loopPath ($loopContent.Replace($loopConfidenceStatementMatch.Value, $tamperedConfidenceStatement))
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected 'synthetic loop rejects tampered confidence inheritance statement' $result @('Synthetic loop confidence boundary mismatch')
+
+      $package = New-ValidatorSandbox 'synthetic-loop-external-stop-boundary'
+      $loopPath = Get-OverlayFilePath -Package $package -RelativePath $exampleLoopRelative
+      $loopContent = Get-Content -Raw -Encoding UTF8 -LiteralPath $loopPath
+      $sendToken = ('"\u53d1\u9001"' | ConvertFrom-Json)
+      if ([regex]::Matches($loopContent, [regex]::Escape($sendToken)).Count -ne 1) {
+        throw 'Missing synthetic loop external stop fixture'
+      }
+      Write-Utf8File $loopPath ($loopContent.Replace($sendToken, 'send_allowed'))
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected 'synthetic loop requires exact external action stop boundary' $result @('Synthetic loop external action stop boundary mismatch')
 
       $package = New-ValidatorSandbox 'synthetic-three-week-series'
       Replace-OverlayText -Package $package -RelativePath $exampleOpportunitiesRelative -OldText '| Week 3 |' -NewText '| Week X |'
