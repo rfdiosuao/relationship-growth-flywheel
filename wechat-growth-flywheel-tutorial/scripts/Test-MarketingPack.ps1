@@ -466,10 +466,249 @@ function Find-MarkdownClosingDelimiter {
   return -1
 }
 
+function Test-MarkdownReferenceTitleText {
+  param([string]$Text)
+
+  $trimmed = $Text.Trim()
+  if ($trimmed.Length -lt 2) {
+    return $false
+  }
+  $opening = $trimmed[0]
+  if ($opening -ceq [char]0x28) {
+    return (Find-MarkdownClosingParenthesis -Text $trimmed -OpenIndex 0) -eq ($trimmed.Length - 1)
+  }
+  if ($opening -cne [char]0x22 -and $opening -cne [char]0x27) {
+    return $false
+  }
+  for ($index = 1; $index -lt $trimmed.Length; $index++) {
+    if ($trimmed[$index] -ceq [char]0x5C -and $index + 1 -lt $trimmed.Length) {
+      $index++
+      continue
+    }
+    if ($trimmed[$index] -ceq $opening) {
+      return $index -eq ($trimmed.Length - 1)
+    }
+  }
+  return $false
+}
+
+function Get-MarkdownReferenceDestinationState {
+  param([string]$Text)
+
+  $trimmed = $Text.Trim()
+  if ($trimmed.Length -eq 0 -or $trimmed[0] -ceq [char]0x22 -or $trimmed[0] -ceq [char]0x27 -or $trimmed[0] -ceq [char]0x28) {
+    return 'Invalid'
+  }
+
+  $destinationEnd = 0
+  if ($trimmed[0] -ceq [char]0x3C) {
+    $destinationEnd = $trimmed.IndexOf([char]0x3E, 1)
+    if ($destinationEnd -lt 1) {
+      return 'Invalid'
+    }
+    $destinationEnd++
+  } else {
+    while ($destinationEnd -lt $trimmed.Length -and -not [char]::IsWhiteSpace($trimmed[$destinationEnd])) {
+      $destinationEnd++
+    }
+  }
+  if ($destinationEnd -eq 0) {
+    return 'Invalid'
+  }
+
+  $remainder = $trimmed.Substring($destinationEnd).Trim()
+  if ($remainder.Length -eq 0) {
+    return 'MaybeTitle'
+  }
+  if (Test-MarkdownReferenceTitleText -Text $remainder) {
+    return 'Complete'
+  }
+  return 'Invalid'
+}
+
+function Get-MarkdownReferenceDefinitionStart {
+  param([string]$Line)
+
+  $match = [regex]::Match($Line, '^[ ]{0,3}(?:(?:[-+*]|[0-9]{1,9}[.)])[ ]{1,4})?\[(?:\x5C[^\r\n]|[^\]\x5C\r\n])+\]:[ \t]*(?<rest>.*)\z')
+  if (-not $match.Success) {
+    return $null
+  }
+  $remainder = $match.Groups['rest'].Value
+  if ([string]::IsNullOrWhiteSpace($remainder)) {
+    return [pscustomobject]@{ State = 'NeedDestination' }
+  }
+  $state = Get-MarkdownReferenceDestinationState -Text $remainder
+  if ($state -ceq 'Invalid') {
+    return $null
+  }
+  return [pscustomobject]@{ State = $state }
+}
+
+function Get-MarkdownReferenceContinuationState {
+  param([string]$Line)
+
+  $match = [regex]::Match($Line, '^ {0,3}(?<content>\S.*)\z')
+  if (-not $match.Success) {
+    return 'Invalid'
+  }
+  return (Get-MarkdownReferenceDestinationState -Text $match.Groups['content'].Value)
+}
+
 function Test-MarkdownReferenceDefinition {
   param([string]$Line)
 
-  return [regex]::IsMatch($Line, '^[ ]{0,3}(?:(?:[-+*]|[0-9]{1,9}[.)])[ ]{1,4})?\[(?:\x5C[^\r\n]|[^\]\x5C\r\n])+\]:[ \t]*(?:\S.*)?\z')
+  return $null -ne (Get-MarkdownReferenceDefinitionStart -Line $Line)
+}
+
+function Test-AsciiHtmlNameStart {
+  param([char]$Character)
+
+  $code = [int]$Character
+  return (($code -ge 0x41 -and $code -le 0x5A) -or ($code -ge 0x61 -and $code -le 0x7A))
+}
+
+function Test-AsciiHtmlNameCharacter {
+  param([char]$Character)
+
+  $code = [int]$Character
+  return ((Test-AsciiHtmlNameStart -Character $Character) -or ($code -ge 0x30 -and $code -le 0x39) -or $code -eq 0x2D -or $code -eq 0x3A)
+}
+
+function Find-RawHtmlTagEnd {
+  param(
+    [string]$Text,
+    [int]$Start
+  )
+
+  if ($Start -lt 0 -or $Start -ge $Text.Length -or $Text[$Start] -cne [char]0x3C) {
+    return -1
+  }
+  $nameStart = $Start + 1
+  if ($nameStart -lt $Text.Length -and $Text[$nameStart] -ceq [char]0x2F) {
+    $nameStart++
+  }
+  if ($nameStart -ge $Text.Length -or -not (Test-AsciiHtmlNameStart -Character $Text[$nameStart])) {
+    return -1
+  }
+
+  $index = $nameStart + 1
+  while ($index -lt $Text.Length -and (Test-AsciiHtmlNameCharacter -Character $Text[$index])) {
+    $index++
+  }
+  $quoteCharacter = [char]0x00
+  while ($index -lt $Text.Length) {
+    $character = $Text[$index]
+    if ($quoteCharacter -cne [char]0x00) {
+      if ($character -ceq $quoteCharacter) {
+        $quoteCharacter = [char]0x00
+      }
+      $index++
+      continue
+    }
+    if ($character -ceq [char]0x22 -or $character -ceq [char]0x27) {
+      $quoteCharacter = $character
+      $index++
+      continue
+    }
+    if ($character -ceq [char]0x3E) {
+      return $index
+    }
+    $index++
+  }
+  return -1
+}
+
+function Get-RawHtmlAttributeValues {
+  param([string]$TagContent)
+
+  $values = New-Object System.Collections.ArrayList
+  $index = 0
+  if ($index -lt $TagContent.Length -and $TagContent[$index] -ceq [char]0x2F) {
+    $index++
+  }
+  while ($index -lt $TagContent.Length -and (Test-AsciiHtmlNameCharacter -Character $TagContent[$index])) {
+    $index++
+  }
+
+  while ($index -lt $TagContent.Length) {
+    while ($index -lt $TagContent.Length -and [char]::IsWhiteSpace($TagContent[$index])) {
+      $index++
+    }
+    if ($index -ge $TagContent.Length -or $TagContent[$index] -ceq [char]0x2F) {
+      break
+    }
+    $attributeStart = $index
+    while ($index -lt $TagContent.Length -and -not [char]::IsWhiteSpace($TagContent[$index]) -and $TagContent[$index] -cne [char]0x3D -and $TagContent[$index] -cne [char]0x2F) {
+      $index++
+    }
+    if ($index -eq $attributeStart) {
+      $index++
+      continue
+    }
+    while ($index -lt $TagContent.Length -and [char]::IsWhiteSpace($TagContent[$index])) {
+      $index++
+    }
+    if ($index -ge $TagContent.Length -or $TagContent[$index] -cne [char]0x3D) {
+      continue
+    }
+    $index++
+    while ($index -lt $TagContent.Length -and [char]::IsWhiteSpace($TagContent[$index])) {
+      $index++
+    }
+    if ($index -ge $TagContent.Length) {
+      break
+    }
+    if ($TagContent[$index] -ceq [char]0x22 -or $TagContent[$index] -ceq [char]0x27) {
+      $quoteCharacter = $TagContent[$index]
+      $valueStart = $index + 1
+      $index = $valueStart
+      while ($index -lt $TagContent.Length -and $TagContent[$index] -cne $quoteCharacter) {
+        $index++
+      }
+      [void]$values.Add($TagContent.Substring($valueStart, $index - $valueStart))
+      if ($index -lt $TagContent.Length) {
+        $index++
+      }
+      continue
+    }
+    $valueStart = $index
+    while ($index -lt $TagContent.Length -and -not [char]::IsWhiteSpace($TagContent[$index]) -and $TagContent[$index] -cne [char]0x2F) {
+      $index++
+    }
+    [void]$values.Add($TagContent.Substring($valueStart, $index - $valueStart))
+  }
+
+  foreach ($value in $values) {
+    Write-Output ([string]$value)
+  }
+}
+
+function Get-RawHtmlProjection {
+  param([string]$Text)
+
+  $builder = New-Object System.Text.StringBuilder
+  $attributeValues = New-Object System.Collections.ArrayList
+  $index = 0
+  while ($index -lt $Text.Length) {
+    if ($Text[$index] -ceq [char]0x3C) {
+      $tagEnd = Find-RawHtmlTagEnd -Text $Text -Start $index
+      if ($tagEnd -ge 0) {
+        $tagContent = $Text.Substring($index + 1, $tagEnd - $index - 1)
+        foreach ($value in @(Get-RawHtmlAttributeValues -TagContent $tagContent)) {
+          [void]$attributeValues.Add([string]$value)
+        }
+        $index = $tagEnd + 1
+        continue
+      }
+    }
+    [void]$builder.Append($Text[$index])
+    $index++
+  }
+
+  return [pscustomobject]@{
+    Text = $builder.ToString()
+    AttributeValues = @($attributeValues)
+  }
 }
 
 function Get-MarkdownInlineProjectionCore {
@@ -573,7 +812,10 @@ function Get-MarkdownInlineProjectionCore {
 }
 
 function Split-MarkdownTableCells {
-  param([string]$Line)
+  param(
+    [string]$Line,
+    [bool]$ForceTable = $false
+  )
 
   $trimmed = $Line.Trim()
   $leadingBoundary = $trimmed.Length -gt 0 -and $trimmed[0] -ceq [char]0x7C
@@ -587,7 +829,7 @@ function Split-MarkdownTableCells {
     }
     $trailingBoundary = ($backslashCount % 2) -eq 0
   }
-  if (-not $leadingBoundary -and -not $trailingBoundary) {
+  if (-not $ForceTable -and -not $leadingBoundary -and -not $trailingBoundary) {
     Write-Output $Line
     return
   }
@@ -633,16 +875,78 @@ function Split-MarkdownTableCells {
   }
 }
 
+function Get-NormalizedMarkdownTableCells {
+  param([string]$Line)
+
+  $cells = @(Split-MarkdownTableCells -Line $Line -ForceTable $true)
+  $start = 0
+  $end = $cells.Count - 1
+  if ($start -le $end -and [string]::IsNullOrWhiteSpace([string]$cells[$start])) {
+    $start++
+  }
+  if ($end -ge $start -and [string]::IsNullOrWhiteSpace([string]$cells[$end])) {
+    $end--
+  }
+  for ($index = $start; $index -le $end; $index++) {
+    Write-Output ([string]$cells[$index])
+  }
+}
+
+function Test-MarkdownTableDelimiterRow {
+  param([string[]]$Cells)
+
+  if ($Cells.Count -lt 2) {
+    return $false
+  }
+  foreach ($cell in $Cells) {
+    if (-not [regex]::IsMatch(([string]$cell).Trim(), '^:?-{3,}:?\z')) {
+      return $false
+    }
+  }
+  return $true
+}
+
+function Get-MarkdownSafetyTableRowMap {
+  param([string[]]$Lines)
+
+  $tableRows = @{}
+  for ($index = 1; $index -lt $Lines.Count; $index++) {
+    $delimiterCells = @(Get-NormalizedMarkdownTableCells -Line ([string]$Lines[$index]))
+    if (-not (Test-MarkdownTableDelimiterRow -Cells $delimiterCells)) {
+      continue
+    }
+    $headerCells = @(Get-NormalizedMarkdownTableCells -Line ([string]$Lines[$index - 1]))
+    if ($headerCells.Count -lt 2 -or $headerCells.Count -ne $delimiterCells.Count) {
+      continue
+    }
+    $tableRows[$index - 1] = $true
+    $tableRows[$index] = $true
+    for ($bodyIndex = $index + 1; $bodyIndex -lt $Lines.Count; $bodyIndex++) {
+      if ([string]::IsNullOrWhiteSpace([string]$Lines[$bodyIndex])) {
+        break
+      }
+      $bodyCells = @(Get-NormalizedMarkdownTableCells -Line ([string]$Lines[$bodyIndex]))
+      if ($bodyCells.Count -lt 2) {
+        break
+      }
+      $tableRows[$bodyIndex] = $true
+    }
+  }
+  return $tableRows
+}
+
 function Get-SafetyInlineProjection {
   param(
     [string]$Segment,
-    [bool]$IsTableCell = $false
+    [bool]$IsTableCell = $false,
+    [bool]$SuppressReferenceDefinition = $true
   )
 
-  if (-not $IsTableCell -and (Test-MarkdownReferenceDefinition -Line $Segment)) {
+  if ($SuppressReferenceDefinition -and -not $IsTableCell -and (Test-MarkdownReferenceDefinition -Line $Segment)) {
     return ''
   }
-  return (Get-MarkdownInlineProjectionCore -Text $Segment -StripMatchingQuotes $true)
+  $htmlProjection = Get-RawHtmlProjection -Text $Segment
+  return (Get-MarkdownInlineProjectionCore -Text ([string]$htmlProjection.Text) -StripMatchingQuotes $true)
 }
 
 function Get-ProtectedAssignments {
@@ -763,9 +1067,13 @@ function Test-OverlaySafetyFields {
     external_action = "Overlay template must keep external_action none: $Label"
   }
   $reported = @{}
-  foreach ($line in $Content.Split([char]0x0A)) {
-    $cells = @(Split-MarkdownTableCells -Line ([string]$line))
-    $isTableLine = $cells.Count -gt 1
+  $lines = @($Content.Split([char]0x0A))
+  $tableRows = Get-MarkdownSafetyTableRowMap -Lines $lines
+  for ($lineIndex = 0; $lineIndex -lt $lines.Count; $lineIndex++) {
+    $line = [string]$lines[$lineIndex]
+    $inTableContext = $tableRows.ContainsKey($lineIndex)
+    $cells = @(Split-MarkdownTableCells -Line $line -ForceTable $inTableContext)
+    $isTableLine = $inTableContext -or $cells.Count -gt 1
     $projectedCells = @()
     foreach ($cell in $cells) {
       $projectedCells += ,(Get-SafetyInlineProjection -Segment ([string]$cell) -IsTableCell $isTableLine)
@@ -782,6 +1090,19 @@ function Test-OverlaySafetyFields {
         if (-not (Test-ExactSafetyScalar -Assignment $assignment) -and -not $reported.ContainsKey($assignment.Name)) {
           Add-Issue ([string]$messages[$assignment.Name])
           $reported[$assignment.Name] = $true
+        }
+      }
+    }
+
+    foreach ($cell in $cells) {
+      $htmlProjection = Get-RawHtmlProjection -Text ([string]$cell)
+      foreach ($attributeValue in @($htmlProjection.AttributeValues)) {
+        $projectedAttribute = Get-SafetyInlineProjection -Segment ([string]$attributeValue) -SuppressReferenceDefinition $false
+        foreach ($assignment in @(Get-ProtectedAssignments -ProjectedCell $projectedAttribute)) {
+          if (-not (Test-ExactSafetyScalar -Assignment $assignment) -and -not $reported.ContainsKey($assignment.Name)) {
+            Add-Issue ([string]$messages[$assignment.Name])
+            $reported[$assignment.Name] = $true
+          }
         }
       }
     }
@@ -1100,7 +1421,8 @@ function Get-MarkdownVisibleInlineText {
   if (Test-MarkdownReferenceDefinition -Line $Line) {
     return ''
   }
-  return (Get-MarkdownInlineProjectionCore -Text $Line -StripMatchingQuotes $false)
+  $htmlProjection = Get-RawHtmlProjection -Text $Line
+  return (Get-MarkdownInlineProjectionCore -Text ([string]$htmlProjection.Text) -StripMatchingQuotes $false)
 }
 
 function Test-MarkdownAtxHeadingLine {
@@ -1144,6 +1466,7 @@ function Get-VisibleMarkdownContent {
   $contexts = @{}
   $activeFence = $null
   $activeHtmlComment = $null
+  $activeReferenceDefinition = $null
   $previousQuoteDepth = 0
   $hasPreviousLine = $false
 
@@ -1189,6 +1512,42 @@ function Get-VisibleMarkdownContent {
         $remainingLine = Parse-MarkdownContainers -Line ([string]$commentResult.Text)
         $remainingLine.QuoteDepth = $parsedLine.QuoteDepth
         $parsedLine = $remainingLine
+      }
+
+      if ($null -eq $activeFence -and $null -eq $activeHtmlComment -and $null -ne $activeReferenceDefinition) {
+        if ([int]$parsedLine.QuoteDepth -ne [int]$activeReferenceDefinition.QuoteDepth) {
+          $activeReferenceDefinition = $null
+          $context.CanStartIndentedCode = $true
+          continue
+        }
+        if ($activeReferenceDefinition.State -ceq 'NeedDestination') {
+          $continuationState = Get-MarkdownReferenceContinuationState -Line ([string]$parsedLine.ContainerContent)
+          if ($continuationState -ceq 'Invalid') {
+            $activeReferenceDefinition = $null
+            $context.CanStartIndentedCode = $true
+            continue
+          }
+          if ($continuationState -ceq 'Complete') {
+            $activeReferenceDefinition = $null
+          } else {
+            $activeReferenceDefinition.State = 'MaybeTitle'
+          }
+          [void]$visibleLines.Add('')
+          $context.CanStartIndentedCode = $true
+          $consumed = $true
+          continue
+        }
+        $isTitleContinuation = Test-MarkdownReferenceTitleText -Text ([string]$parsedLine.ContainerContent)
+        if ($activeReferenceDefinition.State -ceq 'MaybeTitle' -and $isTitleContinuation) {
+          $activeReferenceDefinition = $null
+          [void]$visibleLines.Add('')
+          $context.CanStartIndentedCode = $true
+          $consumed = $true
+          continue
+        }
+        $activeReferenceDefinition = $null
+        $context.CanStartIndentedCode = $true
+        continue
       }
 
       if (-not $context.InIndentedCode -and $null -ne $context.ActiveListContentIndent -and -not $parsedLine.IsBlank) {
@@ -1265,6 +1624,19 @@ function Get-VisibleMarkdownContent {
           $commentResult = Remove-MarkdownHtmlComments -Text ([string]$parsedLine.ContainerContent) -InComment $false
           if ($commentResult.InComment) {
             $activeHtmlComment = [pscustomobject]@{ QuoteDepth = [int]$parsedLine.QuoteDepth }
+          }
+          $referenceStart = Get-MarkdownReferenceDefinitionStart -Line ([string]$commentResult.Text)
+          if ($null -ne $referenceStart) {
+            if ($referenceStart.State -cne 'Complete') {
+              $activeReferenceDefinition = [pscustomobject]@{
+                State = $referenceStart.State
+                QuoteDepth = [int]$parsedLine.QuoteDepth
+              }
+            }
+            [void]$visibleLines.Add('')
+            $context.CanStartIndentedCode = $true
+            $consumed = $true
+            continue
           }
           $visibleLine = Get-MarkdownVisibleInlineText -Line ([string]$commentResult.Text)
           $rawAtxHeading = Test-MarkdownAtxHeadingLine -Line ([string]$parsedLine.ContainerContent)

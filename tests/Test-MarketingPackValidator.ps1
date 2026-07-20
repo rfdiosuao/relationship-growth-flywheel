@@ -1075,6 +1075,34 @@ try {
         Relative = $expectedOverlayPaths[0]
         Text = ('| note ' + ([string][char]0x60) + 'oops | user_approved | true |')
         Expected = 'Overlay template must keep user_approved false'
+      },
+      [pscustomobject]@{
+        Sandbox = 'overlay-danger-unbounded-action-table'
+        Name = 'overlay rejects unsafe external action in unbounded GFM table'
+        Relative = $expectedOverlayPaths[0]
+        Text = ('external_action | publish' + [Environment]::NewLine + '--- | ---')
+        Expected = 'Overlay template must keep external_action none'
+      },
+      [pscustomobject]@{
+        Sandbox = 'overlay-danger-unbounded-approval-table'
+        Name = 'overlay rejects unsafe user approval in unbounded GFM table body'
+        Relative = $expectedOverlayPaths[0]
+        Text = ('field | value' + [Environment]::NewLine + '--- | ---' + [Environment]::NewLine + 'user_approved | true')
+        Expected = 'Overlay template must keep user_approved false'
+      },
+      [pscustomobject]@{
+        Sandbox = 'overlay-danger-html-text-node-key'
+        Name = 'overlay rejects user approval split by raw HTML tags'
+        Relative = $expectedOverlayPaths[0]
+        Text = '<span>user_approved</span>: true'
+        Expected = 'Overlay template must keep user_approved false'
+      },
+      [pscustomobject]@{
+        Sandbox = 'overlay-danger-html-attribute-action'
+        Name = 'overlay rejects external action inside raw HTML attribute value'
+        Relative = $expectedOverlayPaths[0]
+        Text = '<span data-rule="external_action: publish">fixture</span>'
+        Expected = 'Overlay template must keep external_action none'
       }
     )
     foreach ($fixture in $dangerousPositionFixtures) {
@@ -1138,6 +1166,11 @@ try {
         Sandbox = 'overlay-safe-comment-punctuation'
         Name = 'overlay accepts safe comment assignment with sentence punctuation'
         Text = '<!-- user_approved: false. -->'
+      },
+      [pscustomobject]@{
+        Sandbox = 'overlay-safe-html-attribute-protected-name'
+        Name = 'overlay ignores benign protected name in raw HTML attribute'
+        Text = '<span data-field="user_approved" data-state="true">fixture</span>'
       }
     )
     foreach ($fixture in $safeAssignmentControls) {
@@ -1462,6 +1495,24 @@ try {
       Assert-Rejected $fixture.Name $result @('Overlay README missing contract: authoritative context')
     }
 
+    $package = New-ValidatorSandbox 'overlay-readme-multiline-reference-definition-authority-decoy'
+    Set-ExpectedOverlayManifest -Package $package
+    $overlayReadmeRelative = $expectedOverlayPaths[0]
+    Replace-OverlayText -Package $package -RelativePath $overlayReadmeRelative -OldText '.agents/product-marketing.md' -NewText '.agents/context.md'
+    $multilineReferenceDecoy = '[fixture]:' + [Environment]::NewLine + '  https://example.invalid/path' + [Environment]::NewLine + '  ".agents/product-marketing.md authoritative context"'
+    Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text $multilineReferenceDecoy
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Rejected 'overlay README ignores multiline reference destination and title' $result @('Overlay README missing contract: authoritative context')
+
+    $package = New-ValidatorSandbox 'overlay-readme-multiline-reference-definition-recovery'
+    Set-ExpectedOverlayManifest -Package $package
+    $overlayReadmeRelative = $expectedOverlayPaths[0]
+    Replace-OverlayText -Package $package -RelativePath $overlayReadmeRelative -OldText '.agents/product-marketing.md' -NewText '.agents/context.md'
+    $multilineReferenceRecovery = '[fixture]:' + [Environment]::NewLine + '  https://example.invalid/path' + [Environment]::NewLine + '  "hidden title"' + [Environment]::NewLine + '.agents/product-marketing.md authoritative context'
+    Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text $multilineReferenceRecovery
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Accepted 'overlay visible text resumes after multiline reference definition' $result 'MARKETING_PACK_OK mode=repository files=8 skills=5'
+
     $package = New-ValidatorSandbox 'overlay-readme-inline-link-destination-authority-decoy'
     Set-ExpectedOverlayManifest -Package $package
     $overlayReadmeRelative = $expectedOverlayPaths[0]
@@ -1477,6 +1528,14 @@ try {
     Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text ('[fixture](https://example.invalid/path "hidden ) .agents/product-marketing.md authoritative context")')
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
     Assert-Rejected 'overlay README ignores closing parenthesis inside quoted link title' $result @('Overlay README missing contract: authoritative context')
+
+    $package = New-ValidatorSandbox 'overlay-readme-html-attribute-authority-decoy'
+    Set-ExpectedOverlayManifest -Package $package
+    $overlayReadmeRelative = $expectedOverlayPaths[0]
+    Replace-OverlayText -Package $package -RelativePath $overlayReadmeRelative -OldText '.agents/product-marketing.md' -NewText '.agents/context.md'
+    Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text '<span data-note=".agents/product-marketing.md authoritative context">fixture</span>'
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Rejected 'overlay README ignores authority tokens in raw HTML attributes' $result @('Overlay README missing contract: authoritative context')
 
     $package = New-ValidatorSandbox 'overlay-readme-visible-link-label-authority'
     Set-ExpectedOverlayManifest -Package $package
