@@ -4,6 +4,11 @@
 
 当前唯一实测版本是 [关系增长飞轮：微信实战版](wechat-growth-flywheel-tutorial/README.md)，支持 Windows 10/11 x64。
 
+## 在线阅读
+
+- [飞书知识库：关系增长飞轮——微信实战版保姆级教程](https://my.feishu.cn/wiki/EiOZwHuIziQjsVkf17pc6a9TnGg)
+- [GitHub 版完整教程](wechat-growth-flywheel-tutorial/微信增长飞轮保姆级教程.md)
+
 ## 从这里开始
 
 1. 阅读[微信实战版主教程](wechat-growth-flywheel-tutorial/微信增长飞轮保姆级教程.md)。
