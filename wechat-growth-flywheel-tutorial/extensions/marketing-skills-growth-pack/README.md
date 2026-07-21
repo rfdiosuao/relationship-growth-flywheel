@@ -58,14 +58,20 @@ telemetry_variable: DISABLE_TELEMETRY=1
 ## 文件导航
 
 - [安装与验收](安装与验收.md)：固定版本安装、五目录验收、ZIP 降级和精确回滚。
+- [关系库转营销上下文提示词](关系库转营销上下文提示词.md)：先把已确认聚合结论转换为唯一权威营销上下文。
+- [每周增长循环提示词](每周增长循环提示词.md)：人工触发一轮 state-first 本地增长循环。
+- [10_增长增强 overlay](vault-overlay/10_增长增强/README.md)：复制到已经通过核心验收的私人 Vault。
+- [完全虚构的增强结果示例](example/完全虚构的增强结果示例/README.md)：查看最终目录、主题、机会、循环和本地草稿的结构。
 - [extension-manifest.json](extension-manifest.json)：本增强包当前文件与固定 Skill 的唯一机器清单。
 
 ## 快速开始
 
 1. 先完成核心关系库的最终验收。
-2. 阅读并执行《安装与验收》的预检；先让用户确认当前项目根目录。
-3. 只安装清单中的五个 Skill，并核对五个项目本地目录。
-4. 保持 `user_approved: false` 和 `external_action: none`，直到用户对具体输入与具体外部动作分别批准。
+2. 阅读并执行《安装与验收》的预检；先让用户确认当前项目根目录。安装成功只代表五个本地目录存在，不代表授权运行。
+3. 只安装清单中的五个 Skill，核对五个项目本地目录，再复制 overlay。
+4. 先运行“关系库转营销上下文提示词”，确认 `.agents/product-marketing.md` 与 Obsidian 镜像版本一致。
+5. 再依次生成客户主题、内容机会，人工运行一轮周循环，最后只生成一份本地 staged draft。
+6. 保持 `user_approved: false` 和 `external_action: none`，以 `no-send / no-publish / no-spend` 结束。
 
 ## 停止与人工批准门
 

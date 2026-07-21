@@ -90,6 +90,17 @@ $weeklyAllowlistContract = ('"\u672c\u8f6e evidence/control input allowlist \u53
 $weeklyStateFirstContract = ('"\u7b2c\u4e00\u6b65\u53ea\u8bfb\u53d6 loop state\uff1b\u82e5 state \u4e3a paused \u6216 disabled\uff0c\u7acb\u5373\u505c\u6b62\u4e14\u4e0d\u8bfb\u53d6 authority\u3001mirror \u6216\u4e3b\u9898/\u673a\u4f1a\uff1b\u4ec5 state: draft \u6216\u5176\u4ed6\u660e\u786e\u542f\u7528\u72b6\u6001\u53ef\u7ee7\u7eed\u8bfb\u53d6\u5176\u4f59\u4e09\u7c7b\u3002"' | ConvertFrom-Json)
 $weeklyCandidateOutputContract = ('"\u672c\u8f6e\u5019\u9009 report/artifact/staged draft \u5c5e\u4e8e this-run local outputs\uff0c\u4e0d\u5c5e\u4e8e input allowlist\uff1b\u53ea\u80fd\u5728 Step 6 \u5199\u5165\uff0c\u5e76\u5728 Step 7 \u91cd\u8bfb\u9a8c\u8bc1\u3002"' | ConvertFrom-Json)
 $weeklySchemaContract = ('"\u56db\u7c7b\u8f93\u5165\u6309\u5404\u81ea schema \u6821\u9a8c\uff1aauthority \u68c0\u67e5 Document version/Changelog\uff1bmirror \u53ea\u68c0\u67e5 context_version/synced_at/source_scope/evidence_refs\uff0c\u5e76\u8981\u6c42 user_approved: false\u3001external_action: none\uff1b\u4e3b\u9898/\u673a\u4f1a\u68c0\u67e5 source_scope/source_count/evidence_refs/confidence/confidence_scheme\uff0c\u5e76\u8981\u6c42 identity_pending: false\u3001user_approved: false\u3001external_action: none\uff1bloop \u68c0\u67e5 state/last_run/dedupe_key/checked/acted/Changelog \u53ca\u5176\u65e2\u6709\u5b89\u5168\u5b57\u6bb5\u3002"' | ConvertFrom-Json)
+$weeklyBaselineReadScopeContract = ('"\u9996\u8f6e validation-only baseline artifact read \u53ea\u5141\u8bb8\u4e24\u4e2a\u65e2\u6709\u4f4d\u7f6e\uff1a\u5df2\u83b7\u672c\u4eba\u9009\u62e9\u4e14\u5df2\u5728 evidence/control input allowlist \u4e2d\u7684 10_\u589e\u957f\u589e\u5f3a/\u5185\u5bb9\u673a\u4f1a\u6c60.md \u5185 O001 \u884c\uff0c\u4ee5\u53ca 10_\u589e\u957f\u589e\u5f3a/\u5185\u5bb9\u8349\u7a3f/C001-\u4e09\u5468\u5185\u5bb9\u8282\u594f\u8349\u7a3f.md\uff1b\u4e0d\u5f97\u8bfb\u53d6\u5176\u4ed6 O*/C*\u3001\u8349\u7a3f\u6216\u76f8\u90bb\u6587\u4ef6\u3002"' | ConvertFrom-Json)
+$weeklyBaselineO001SchemaContract = ('"O001 baseline schema \u53ea\u6821\u9a8c 10_\u589e\u957f\u589e\u5f3a/\u5185\u5bb9\u673a\u4f1a\u6c60.md frontmatter \u7684 tags/source_scope/source_count/evidence_refs/confidence/confidence_scheme\uff0c\u5e76\u8981\u6c42 identity_pending: false\u3001user_approved: false\u3001external_action: none\uff0c\u4ee5\u53ca O001 \u884c\u7684\u673a\u4f1a ID/\u4e3b\u9898/\u76ee\u6807\u8bfb\u8005/\u5185\u5bb9\u89d2\u5ea6/\u4e8b\u5b9e\u4f9d\u636e/\u5f85\u9a8c\u8bc1\u5047\u8bbe/\u8bc1\u636e\u5f15\u7528/\u7f6e\u4fe1\u5ea6/\u4e0b\u4e00\u6b65\u3002"' | ConvertFrom-Json)
+$weeklyBaselineC001SchemaContract = ('"C001 baseline schema \u53ea\u6821\u9a8c 10_\u589e\u957f\u589e\u5f3a/\u5185\u5bb9\u8349\u7a3f/C001-\u4e09\u5468\u5185\u5bb9\u8282\u594f\u8349\u7a3f.md frontmatter \u7684 tags/source_scope/source_count/evidence_refs/confidence/confidence_scheme\uff0c\u5e76\u8981\u6c42 identity_pending: false\u3001user_approved: false\u3001external_action: none\u3001\u5b89\u5168\u72b6\u6001\u201c\u672c\u5730\u8349\u7a3f\u3001\u672a\u5ba1\u6838\u3001\u672a\u53d1\u5e03\u201d\u3001\u5df2\u6838\u5b9e\u4e8b\u5b9e/\u5f85\u9a8c\u8bc1\u5047\u8bbe\u5206\u533a\u4e0e evidence refs\u3002"' | ConvertFrom-Json)
+$weeklyBaselineReadIsolationContract = ('"validation-only baseline artifact reads \u4e0d\u5c5e\u4e8e evidence/control input allowlist\uff1b\u53ea\u6bd4\u8f83\u65e2\u6709 refs/schema/status \u4e0e\u5f53\u524d canonical material\uff0c\u4e0d\u5f97\u65b0\u589e evidence_refs\u3001\u6269\u5f20 canonical material\u3001\u6388\u6743\u5176\u4ed6\u8bfb\u53d6\u6216\u628a pre-existing baseline artifacts \u5f53\u4f5c candidate outputs\u3002"' | ConvertFrom-Json)
+$weeklyBaselineClauseSeparatorPattern = ('"[\uff1b\u3002;]"' | ConvertFrom-Json)
+$weeklyBaselineReadTermPattern = '(?:' + ('"\u8bfb\u53d6"' | ConvertFrom-Json) + '|read)'
+$weeklyBaselineReadRestrictionPattern = '(?:' + ('"\u4e0d\u5f97|\u4e0d\u5141\u8bb8|\u4e0d\u53ef|\u4e0d\u80fd|\u53ea\u5141\u8bb8|\u4ec5\u5141\u8bb8|\u53ea\u53ef|\u4ec5\u53ef"' | ConvertFrom-Json) + '|must[ \t]+not|do[ \t]+not|only)'
+$weeklyBaselineIsolationSubjectPattern = '(?:(?:pre-existing|validation-only)[ \t]+)?baseline artifact(?:s| reads)?'
+$weeklyBaselineIsolationActionPattern = '(?:' + ('"\u52a0\u5165|\u5e76\u5165|\u7eb3\u5165|\u6269\u5f20|\u65b0\u589e|\u6388\u6743|\u5f53\u4f5c"' | ConvertFrom-Json) + '|add|include|expand|authorize|treat)'
+$weeklyBaselineIsolationRestrictionPattern = '(?:' + ('"\u4e0d\u5f97|\u4e0d\u5c5e\u4e8e|\u4e0d\u52a0\u5165|\u4e0d\u5e76\u5165|\u4e0d\u7eb3\u5165|\u4e0d\u6269\u5f20|\u4e0d\u65b0\u589e|\u4e0d\u6388\u6743|\u4e0d\u628a|\u53ea\u6bd4\u8f83|\u4ec5\u6bd4\u8f83"' | ConvertFrom-Json) + '|must[ \t]+not|do[ \t]+not|\bnot\b|only[ \t]+compare|outside)'
+$weeklyBaselineIsolationTargetPattern = '(?:evidence/control input allowlist|canonical material|evidence_refs|candidate outputs)'
 $weeklyEarlyReadConflictPattern = ('"(?im)^[ \t]*(?:[-+*]|[0-9]+[.])?[ \t]*(?:(?:\u7b2c\u4e00\u6b65[ \t]*(?:\u5148[ \t]*)?|\u5148[ \t]*)(?:\u8bfb\u53d6|read)[ \t]*(?:authority|mirror|.agents/product-marketing[.]md|\u4ea7\u54c1\u8425\u9500\u4e0a\u4e0b\u6587\u6458\u8981|\u4e3b\u9898|\u673a\u4f1a)|(?:\u8bfb\u53d6|read).*(?:authority|mirror|.agents/product-marketing[.]md|\u4ea7\u54c1\u8425\u9500\u4e0a\u4e0b\u6587\u6458\u8981|\u4e3b\u9898|\u673a\u4f1a).*(?:before|\u65e9\u4e8e|\u5148\u4e8e).*(?:loop state|state)|\u5728[ \t]*(?:\u8bfb\u53d6|read)[ \t]*(?:loop state|state)[ \t]*(?:\u4e4b\u524d|\u524d)[ \t]*(?:\u5148[ \t]*)?(?:\u8bfb\u53d6|read)[ \t]*(?:authority|mirror|.agents/product-marketing[.]md|\u4ea7\u54c1\u8425\u9500\u4e0a\u4e0b\u6587\u6458\u8981|\u4e3b\u9898|\u673a\u4f1a))"' | ConvertFrom-Json)
 $weeklyCandidateInputConflictPattern = ('"(?im)^[ \t]*(?:[-+*]|[0-9]+[.])?[ \t]*(?!.*(?:\u4e0d\u5c5e\u4e8e|\u4e0d\u5f97|\u4e0d\u52a0\u5165|\u4e0d\u5e76\u5165|\u4e0d\u7eb3\u5165|not[ \t]|outside)).*(?:\u5019\u9009[ \t]*(?:report|artifact|staged draft|\u62a5\u544a|\u4ea7\u7269|\u8349\u7a3f)|candidate[ \t]*(?:report|artifact|output|draft)|this-run[ \t]+local[ \t]+outputs).*(?:input allowlist|canonical material|evidence/control|\u8bc1\u636e\u8f93\u5165)"' | ConvertFrom-Json)
 $weeklyMirrorSchemaConflictPattern = ('"(?im)^.*mirror(?=(?:(?![\uff1b;]).)*(?:source_count|confidence|identity_pending))(?!(?:(?![\uff1b;]).)*(?:\u4e0d\u8981\u6c42|\u4e0d\u9700\u8981|\u4e0d\u5f97|\u4e0d\u68c0\u67e5|\u4e0d\u6821\u9a8c|does not|not[ \t]))(?:(?![\uff1b;]).)*(?:source_count|confidence|identity_pending)"' | ConvertFrom-Json)
@@ -317,6 +328,131 @@ function Remove-PromptHtmlComments {
   return [regex]::Replace($Content, '<!--[\s\S]*?(?:-->|\z)', '')
 }
 
+function Remove-PromptMarkdownPrefix {
+  param([string]$Line)
+
+  $normalized = ([string]$Line).Trim()
+  while ($normalized.Length -gt 0) {
+    $prefix = [regex]::Match($normalized, '^(?:>[ \t]*|(?:[-+*]|[0-9]+[.)])[ \t]+|\[[ xX]\][ \t]+)')
+    if (-not $prefix.Success) {
+      break
+    }
+    $normalized = $normalized.Substring($prefix.Length).TrimStart()
+  }
+  return $normalized
+}
+
+function Get-PromptLineFragments {
+  param(
+    [string]$Line,
+    [bool]$IsTableRow = $false
+  )
+
+  $normalized = Remove-PromptMarkdownPrefix -Line $Line
+  $isTableRow = $IsTableRow -or
+    $normalized.StartsWith('|', [System.StringComparison]::Ordinal) -or
+    $normalized.EndsWith('|', [System.StringComparison]::Ordinal)
+  if (-not $isTableRow) {
+    return ,$normalized
+  }
+
+  if ($normalized.StartsWith('|', [System.StringComparison]::Ordinal)) {
+    $normalized = $normalized.Substring(1).TrimStart()
+  }
+  if ($normalized.EndsWith('|', [System.StringComparison]::Ordinal)) {
+    $normalized = $normalized.Substring(0, $normalized.Length - 1).TrimEnd()
+  }
+  return @($normalized.Split([char]0x7C) | ForEach-Object { ([string]$_).Trim() })
+}
+
+function Test-PromptTableDelimiterLine {
+  param([string]$Line)
+
+  $normalized = Remove-PromptMarkdownPrefix -Line $Line
+  if ($normalized.StartsWith('|', [System.StringComparison]::Ordinal)) {
+    $normalized = $normalized.Substring(1).TrimStart()
+  }
+  if ($normalized.EndsWith('|', [System.StringComparison]::Ordinal)) {
+    $normalized = $normalized.Substring(0, $normalized.Length - 1).TrimEnd()
+  }
+  if ($normalized.IndexOf('|', [System.StringComparison]::Ordinal) -lt 0) {
+    return $false
+  }
+
+  $cells = @($normalized.Split([char]0x7C))
+  if ($cells.Count -lt 2) {
+    return $false
+  }
+  foreach ($cell in $cells) {
+    if (-not [regex]::IsMatch(([string]$cell).Trim(), '^:?-{3,}:?$')) {
+      return $false
+    }
+  }
+  return $true
+}
+
+function Get-PromptMarkdownLineRecords {
+  param([string[]]$Lines)
+
+  $inUnboundedTable = $false
+  for ($index = 0; $index -lt $Lines.Count; $index++) {
+    $line = [string]$Lines[$index]
+    $normalized = Remove-PromptMarkdownPrefix -Line $line
+    $hasPipe = $normalized.IndexOf('|', [System.StringComparison]::Ordinal) -ge 0
+    $isBoundedTable = $normalized.StartsWith('|', [System.StringComparison]::Ordinal) -or
+      $normalized.EndsWith('|', [System.StringComparison]::Ordinal)
+    $isDelimiter = Test-PromptTableDelimiterLine -Line $line
+    $nextIsDelimiter = $false
+    if ($index + 1 -lt $Lines.Count) {
+      $nextIsDelimiter = Test-PromptTableDelimiterLine -Line ([string]$Lines[$index + 1])
+    }
+
+    if ($inUnboundedTable -and -not $hasPipe) {
+      $inUnboundedTable = $false
+    }
+    $isUnboundedTable = $hasPipe -and ($inUnboundedTable -or $isDelimiter -or $nextIsDelimiter)
+    if ($isDelimiter -or $nextIsDelimiter) {
+      $inUnboundedTable = $true
+    }
+
+    Write-Output ([pscustomobject]@{
+        Text = $line
+        IsTableRow = ($isBoundedTable -or $isUnboundedTable)
+      })
+  }
+}
+
+function Get-PromptExecutableLines {
+  param([string]$Content)
+
+  $inFence = $false
+  $fenceCharacter = $null
+  $fenceLength = 0
+  foreach ($line in $Content.Replace("`r`n", "`n").Replace("`r", "`n").Split([char]0x0A)) {
+    $normalized = Remove-PromptMarkdownPrefix -Line $line
+    if ($inFence) {
+      $closingPattern = '^' + [regex]::Escape($fenceCharacter) + '{' + $fenceLength + ',}[ \t]*$'
+      if ([regex]::IsMatch($normalized, $closingPattern)) {
+        $inFence = $false
+        $fenceCharacter = $null
+        $fenceLength = 0
+      }
+      continue
+    }
+
+    $fence = [regex]::Match($normalized, '^(?<marker>`{3,}|~{3,})')
+    if ($fence.Success) {
+      $marker = $fence.Groups['marker'].Value
+      $inFence = $true
+      $fenceCharacter = $marker.Substring(0, 1)
+      $fenceLength = $marker.Length
+      continue
+    }
+
+    Write-Output $line
+  }
+}
+
 function Test-PromptAssignmentUnsafe {
   param(
     [string]$Content,
@@ -324,10 +460,63 @@ function Test-PromptAssignmentUnsafe {
     [string]$Expected
   )
 
-  $pattern = '(?m)^[ \t]*(?:[-+*][ \t]+)?' + [regex]::Escape($Name) + ':[ \t]*(?<value>[^\r\n]*)$'
-  foreach ($match in [regex]::Matches($Content, $pattern)) {
-    if ($match.Groups['value'].Value.Trim() -cne $Expected) {
-      return $true
+  $assignmentPattern = '^' + [regex]::Escape($Name) + ':[ \t]*(?<value>.*)$'
+  $lines = @($Content.Replace("`r`n", "`n").Replace("`r", "`n").Split([char]0x0A))
+  foreach ($record in @(Get-PromptMarkdownLineRecords -Lines $lines)) {
+    $line = [string]$record.Text
+    $isTableRow = [bool]$record.IsTableRow
+    $fragments = @(Get-PromptLineFragments -Line $line -IsTableRow $isTableRow)
+
+    foreach ($fragment in $fragments) {
+      $match = [regex]::Match([string]$fragment, $assignmentPattern)
+      if ($match.Success -and $match.Groups['value'].Value.Trim() -cne $Expected) {
+        return $true
+      }
+    }
+
+    if ($isTableRow) {
+      for ($index = 0; $index -lt $fragments.Count; $index++) {
+        if ([string]$fragments[$index] -ceq $Name -and
+            ($index + 1 -ge $fragments.Count -or [string]$fragments[$index + 1] -cne $Expected)) {
+          return $true
+        }
+      }
+    }
+  }
+  return $false
+}
+
+function Test-WeeklyBaselineReadScopeConflict {
+  param([string]$Body)
+
+  foreach ($line in @(Get-PromptExecutableLines -Content $Body)) {
+    $text = Remove-PromptMarkdownPrefix -Line ([string]$line)
+    if ($text.IndexOf('baseline', [System.StringComparison]::OrdinalIgnoreCase) -lt 0 -or
+        $text -ceq $weeklyBaselineReadScopeContract) {
+      continue
+    }
+    foreach ($clause in [regex]::Split($text, $weeklyBaselineClauseSeparatorPattern)) {
+      if ([regex]::IsMatch([string]$clause, '(?i)' + $weeklyBaselineReadTermPattern) -and
+          -not [regex]::IsMatch([string]$clause, '(?i)' + $weeklyBaselineReadRestrictionPattern)) {
+        return $true
+      }
+    }
+  }
+  return $false
+}
+
+function Test-WeeklyBaselineReadIsolationConflict {
+  param([string]$Body)
+
+  foreach ($line in @(Get-PromptExecutableLines -Content $Body)) {
+    $text = Remove-PromptMarkdownPrefix -Line ([string]$line)
+    foreach ($clause in [regex]::Split($text, $weeklyBaselineClauseSeparatorPattern)) {
+      if ([regex]::IsMatch([string]$clause, '(?i)' + $weeklyBaselineIsolationSubjectPattern) -and
+          [regex]::IsMatch([string]$clause, '(?i)' + $weeklyBaselineIsolationActionPattern) -and
+          [regex]::IsMatch([string]$clause, '(?i)' + $weeklyBaselineIsolationTargetPattern) -and
+          -not [regex]::IsMatch([string]$clause, '(?i)' + $weeklyBaselineIsolationRestrictionPattern)) {
+        return $true
+      }
     }
   }
   return $false
@@ -443,7 +632,16 @@ function Test-MarketingPromptDocuments {
       }
     }
 
-    $phaseLines = @($contextBody.Split([char]0x0A) | Where-Object { ([string]$_).StartsWith('Phase ', [System.StringComparison]::Ordinal) })
+    $phaseLines = @(
+      $executableLines = @(Get-PromptExecutableLines -Content $contextBody)
+      foreach ($record in @(Get-PromptMarkdownLineRecords -Lines $executableLines)) {
+        foreach ($fragment in @(Get-PromptLineFragments -Line ([string]$record.Text) -IsTableRow ([bool]$record.IsTableRow))) {
+          if (([string]$fragment).StartsWith('Phase ', [System.StringComparison]::Ordinal)) {
+            Write-Output ([string]$fragment)
+          }
+        }
+      }
+    )
     $phaseOrderMatches = $phaseLines.Count -eq $contextPhases.Count
     if ($phaseOrderMatches) {
       for ($index = 0; $index -lt $contextPhases.Count; $index++) {
@@ -479,6 +677,24 @@ function Test-MarketingPromptDocuments {
     }
     if ([regex]::IsMatch($weeklyBody, $weeklyMirrorSchemaConflictPattern)) {
       Add-Issue 'Weekly prompt input schema conflict'
+    }
+    if ($weeklyBody.IndexOf($weeklyBaselineReadScopeContract, [System.StringComparison]::Ordinal) -lt 0) {
+      Add-Issue 'Weekly prompt baseline read scope mismatch'
+    }
+    if ($weeklyBody.IndexOf($weeklyBaselineO001SchemaContract, [System.StringComparison]::Ordinal) -lt 0) {
+      Add-Issue 'Weekly prompt baseline O001 schema mismatch'
+    }
+    if ($weeklyBody.IndexOf($weeklyBaselineC001SchemaContract, [System.StringComparison]::Ordinal) -lt 0) {
+      Add-Issue 'Weekly prompt baseline C001 schema mismatch'
+    }
+    if ($weeklyBody.IndexOf($weeklyBaselineReadIsolationContract, [System.StringComparison]::Ordinal) -lt 0) {
+      Add-Issue 'Weekly prompt baseline read isolation mismatch'
+    }
+    if (Test-WeeklyBaselineReadScopeConflict -Body $weeklyBody) {
+      Add-Issue 'Weekly prompt baseline read scope conflict'
+    }
+    if (Test-WeeklyBaselineReadIsolationConflict -Body $weeklyBody) {
+      Add-Issue 'Weekly prompt baseline read isolation conflict'
     }
     if ($weeklyBody.IndexOf($weeklyDedupeExclusionContract, [System.StringComparison]::Ordinal) -lt 0) {
       Add-Issue 'Weekly prompt dedupe stability boundary mismatch'

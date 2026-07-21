@@ -15,6 +15,100 @@ function Remove-PromptHtmlComments {
   return [regex]::Replace($Content, '<!--[\s\S]*?(?:-->|\z)', '')
 }
 
+function Remove-PromptMarkdownPrefix {
+  param([string]$Line)
+
+  $normalized = ([string]$Line).Trim()
+  while ($normalized.Length -gt 0) {
+    $prefix = [regex]::Match($normalized, '^(?:>[ \t]*|(?:[-+*]|[0-9]+[.)])[ \t]+|\[[ xX]\][ \t]+)')
+    if (-not $prefix.Success) {
+      break
+    }
+    $normalized = $normalized.Substring($prefix.Length).TrimStart()
+  }
+  return $normalized
+}
+
+function Get-PromptLineFragments {
+  param(
+    [string]$Line,
+    [bool]$IsTableRow = $false
+  )
+
+  $normalized = Remove-PromptMarkdownPrefix -Line $Line
+  $isTableRow = $IsTableRow -or
+    $normalized.StartsWith('|', [System.StringComparison]::Ordinal) -or
+    $normalized.EndsWith('|', [System.StringComparison]::Ordinal)
+  if (-not $isTableRow) {
+    return ,$normalized
+  }
+
+  if ($normalized.StartsWith('|', [System.StringComparison]::Ordinal)) {
+    $normalized = $normalized.Substring(1).TrimStart()
+  }
+  if ($normalized.EndsWith('|', [System.StringComparison]::Ordinal)) {
+    $normalized = $normalized.Substring(0, $normalized.Length - 1).TrimEnd()
+  }
+  return @($normalized.Split([char]0x7C) | ForEach-Object { ([string]$_).Trim() })
+}
+
+function Test-PromptTableDelimiterLine {
+  param([string]$Line)
+
+  $normalized = Remove-PromptMarkdownPrefix -Line $Line
+  if ($normalized.StartsWith('|', [System.StringComparison]::Ordinal)) {
+    $normalized = $normalized.Substring(1).TrimStart()
+  }
+  if ($normalized.EndsWith('|', [System.StringComparison]::Ordinal)) {
+    $normalized = $normalized.Substring(0, $normalized.Length - 1).TrimEnd()
+  }
+  if ($normalized.IndexOf('|', [System.StringComparison]::Ordinal) -lt 0) {
+    return $false
+  }
+
+  $cells = @($normalized.Split([char]0x7C))
+  if ($cells.Count -lt 2) {
+    return $false
+  }
+  foreach ($cell in $cells) {
+    if (-not [regex]::IsMatch(([string]$cell).Trim(), '^:?-{3,}:?$')) {
+      return $false
+    }
+  }
+  return $true
+}
+
+function Get-PromptMarkdownLineRecords {
+  param([string[]]$Lines)
+
+  $inUnboundedTable = $false
+  for ($index = 0; $index -lt $Lines.Count; $index++) {
+    $line = [string]$Lines[$index]
+    $normalized = Remove-PromptMarkdownPrefix -Line $line
+    $hasPipe = $normalized.IndexOf('|', [System.StringComparison]::Ordinal) -ge 0
+    $isBoundedTable = $normalized.StartsWith('|', [System.StringComparison]::Ordinal) -or
+      $normalized.EndsWith('|', [System.StringComparison]::Ordinal)
+    $isDelimiter = Test-PromptTableDelimiterLine -Line $line
+    $nextIsDelimiter = $false
+    if ($index + 1 -lt $Lines.Count) {
+      $nextIsDelimiter = Test-PromptTableDelimiterLine -Line ([string]$Lines[$index + 1])
+    }
+
+    if ($inUnboundedTable -and -not $hasPipe) {
+      $inUnboundedTable = $false
+    }
+    $isUnboundedTable = $hasPipe -and ($inUnboundedTable -or $isDelimiter -or $nextIsDelimiter)
+    if ($isDelimiter -or $nextIsDelimiter) {
+      $inUnboundedTable = $true
+    }
+
+    Write-Output ([pscustomobject]@{
+        Text = $line
+        IsTableRow = ($isBoundedTable -or $isUnboundedTable)
+      })
+  }
+}
+
 function Test-PromptAssignmentUnsafe {
   param(
     [string]$Content,
@@ -22,10 +116,27 @@ function Test-PromptAssignmentUnsafe {
     [string]$Expected
   )
 
-  $pattern = '(?m)^[ \t]*(?:[-+*][ \t]+)?' + [regex]::Escape($Name) + ':[ \t]*(?<value>[^\r\n]*)$'
-  foreach ($match in [regex]::Matches($Content, $pattern)) {
-    if ($match.Groups['value'].Value.Trim() -cne $Expected) {
-      return $true
+  $assignmentPattern = '^' + [regex]::Escape($Name) + ':[ \t]*(?<value>.*)$'
+  $lines = @($Content.Replace("`r`n", "`n").Replace("`r", "`n").Split([char]0x0A))
+  foreach ($record in @(Get-PromptMarkdownLineRecords -Lines $lines)) {
+    $line = [string]$record.Text
+    $isTableRow = [bool]$record.IsTableRow
+    $fragments = @(Get-PromptLineFragments -Line $line -IsTableRow $isTableRow)
+
+    foreach ($fragment in $fragments) {
+      $match = [regex]::Match([string]$fragment, $assignmentPattern)
+      if ($match.Success -and $match.Groups['value'].Value.Trim() -cne $Expected) {
+        return $true
+      }
+    }
+
+    if ($isTableRow) {
+      for ($index = 0; $index -lt $fragments.Count; $index++) {
+        if ([string]$fragments[$index] -ceq $Name -and
+            ($index + 1 -ge $fragments.Count -or [string]$fragments[$index + 1] -cne $Expected)) {
+          return $true
+        }
+      }
     }
   }
   return $false

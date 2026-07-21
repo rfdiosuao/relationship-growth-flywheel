@@ -61,6 +61,10 @@ $weeklyAllowlistContract = ('"\u672c\u8f6e evidence/control input allowlist \u53
 $weeklyStateFirstContract = ('"\u7b2c\u4e00\u6b65\u53ea\u8bfb\u53d6 loop state\uff1b\u82e5 state \u4e3a paused \u6216 disabled\uff0c\u7acb\u5373\u505c\u6b62\u4e14\u4e0d\u8bfb\u53d6 authority\u3001mirror \u6216\u4e3b\u9898/\u673a\u4f1a\uff1b\u4ec5 state: draft \u6216\u5176\u4ed6\u660e\u786e\u542f\u7528\u72b6\u6001\u53ef\u7ee7\u7eed\u8bfb\u53d6\u5176\u4f59\u4e09\u7c7b\u3002"' | ConvertFrom-Json)
 $weeklyCandidateOutputContract = ('"\u672c\u8f6e\u5019\u9009 report/artifact/staged draft \u5c5e\u4e8e this-run local outputs\uff0c\u4e0d\u5c5e\u4e8e input allowlist\uff1b\u53ea\u80fd\u5728 Step 6 \u5199\u5165\uff0c\u5e76\u5728 Step 7 \u91cd\u8bfb\u9a8c\u8bc1\u3002"' | ConvertFrom-Json)
 $weeklySchemaContract = ('"\u56db\u7c7b\u8f93\u5165\u6309\u5404\u81ea schema \u6821\u9a8c\uff1aauthority \u68c0\u67e5 Document version/Changelog\uff1bmirror \u53ea\u68c0\u67e5 context_version/synced_at/source_scope/evidence_refs\uff0c\u5e76\u8981\u6c42 user_approved: false\u3001external_action: none\uff1b\u4e3b\u9898/\u673a\u4f1a\u68c0\u67e5 source_scope/source_count/evidence_refs/confidence/confidence_scheme\uff0c\u5e76\u8981\u6c42 identity_pending: false\u3001user_approved: false\u3001external_action: none\uff1bloop \u68c0\u67e5 state/last_run/dedupe_key/checked/acted/Changelog \u53ca\u5176\u65e2\u6709\u5b89\u5168\u5b57\u6bb5\u3002"' | ConvertFrom-Json)
+$weeklyBaselineReadScopeContract = ('"\u9996\u8f6e validation-only baseline artifact read \u53ea\u5141\u8bb8\u4e24\u4e2a\u65e2\u6709\u4f4d\u7f6e\uff1a\u5df2\u83b7\u672c\u4eba\u9009\u62e9\u4e14\u5df2\u5728 evidence/control input allowlist \u4e2d\u7684 10_\u589e\u957f\u589e\u5f3a/\u5185\u5bb9\u673a\u4f1a\u6c60.md \u5185 O001 \u884c\uff0c\u4ee5\u53ca 10_\u589e\u957f\u589e\u5f3a/\u5185\u5bb9\u8349\u7a3f/C001-\u4e09\u5468\u5185\u5bb9\u8282\u594f\u8349\u7a3f.md\uff1b\u4e0d\u5f97\u8bfb\u53d6\u5176\u4ed6 O*/C*\u3001\u8349\u7a3f\u6216\u76f8\u90bb\u6587\u4ef6\u3002"' | ConvertFrom-Json)
+$weeklyBaselineO001SchemaContract = ('"O001 baseline schema \u53ea\u6821\u9a8c 10_\u589e\u957f\u589e\u5f3a/\u5185\u5bb9\u673a\u4f1a\u6c60.md frontmatter \u7684 tags/source_scope/source_count/evidence_refs/confidence/confidence_scheme\uff0c\u5e76\u8981\u6c42 identity_pending: false\u3001user_approved: false\u3001external_action: none\uff0c\u4ee5\u53ca O001 \u884c\u7684\u673a\u4f1a ID/\u4e3b\u9898/\u76ee\u6807\u8bfb\u8005/\u5185\u5bb9\u89d2\u5ea6/\u4e8b\u5b9e\u4f9d\u636e/\u5f85\u9a8c\u8bc1\u5047\u8bbe/\u8bc1\u636e\u5f15\u7528/\u7f6e\u4fe1\u5ea6/\u4e0b\u4e00\u6b65\u3002"' | ConvertFrom-Json)
+$weeklyBaselineC001SchemaContract = ('"C001 baseline schema \u53ea\u6821\u9a8c 10_\u589e\u957f\u589e\u5f3a/\u5185\u5bb9\u8349\u7a3f/C001-\u4e09\u5468\u5185\u5bb9\u8282\u594f\u8349\u7a3f.md frontmatter \u7684 tags/source_scope/source_count/evidence_refs/confidence/confidence_scheme\uff0c\u5e76\u8981\u6c42 identity_pending: false\u3001user_approved: false\u3001external_action: none\u3001\u5b89\u5168\u72b6\u6001\u201c\u672c\u5730\u8349\u7a3f\u3001\u672a\u5ba1\u6838\u3001\u672a\u53d1\u5e03\u201d\u3001\u5df2\u6838\u5b9e\u4e8b\u5b9e/\u5f85\u9a8c\u8bc1\u5047\u8bbe\u5206\u533a\u4e0e evidence refs\u3002"' | ConvertFrom-Json)
+$weeklyBaselineReadIsolationContract = ('"validation-only baseline artifact reads \u4e0d\u5c5e\u4e8e evidence/control input allowlist\uff1b\u53ea\u6bd4\u8f83\u65e2\u6709 refs/schema/status \u4e0e\u5f53\u524d canonical material\uff0c\u4e0d\u5f97\u65b0\u589e evidence_refs\u3001\u6269\u5f20 canonical material\u3001\u6388\u6743\u5176\u4ed6\u8bfb\u53d6\u6216\u628a pre-existing baseline artifacts \u5f53\u4f5c candidate outputs\u3002"' | ConvertFrom-Json)
 $weeklyDedupeExclusionContract = ('"dedupe_key \u7684 canonical material \u660e\u786e\u6392\u9664 last_run\u3001checked\u3001acted\u3001Changelog\u3001\u65e7 dedupe_key\u3001\u8fd0\u884c\u65f6\u95f4\u6233\u548c\u5176\u4ed6\u6bcf\u8f6e\u53d8\u5316\u7684\u8fd0\u884c\u72b6\u6001\u3002"' | ConvertFrom-Json)
 $weeklyCalculateContract = ('"calculate\uff1a\u53ea\u8ba1\u7b97 action decision\u3001candidate dedupe_key \u4e0e\u5019\u9009\u5199\u5165\uff0c\u4e0d\u4fee\u6539 artifact\u3001last_run\u3001dedupe_key \u6216 Changelog\u3002"' | ConvertFrom-Json)
 $weeklyPreCheckContract = ('"pre-action self-check\uff1a\u5728\u4efb\u4f55 artifact \u5199\u5165\u524d\u5b8c\u6210\u4fe1\u53f7\u3001\u8303\u56f4\u3001\u6837\u672c\u3001\u7248\u672c\u3001\u9690\u79c1\u4e0e dedupe \u81ea\u68c0\u3002"' | ConvertFrom-Json)
@@ -491,6 +495,10 @@ function New-WeeklyPromptBody {
     $weeklyStateFirstContract,
     $weeklyCandidateOutputContract,
     $weeklySchemaContract,
+    $weeklyBaselineReadScopeContract,
+    $weeklyBaselineO001SchemaContract,
+    $weeklyBaselineC001SchemaContract,
+    $weeklyBaselineReadIsolationContract,
     $weeklyNullCounters,
     $weeklyErrorState,
     $weeklyDedupeExclusionContract,
@@ -1063,6 +1071,29 @@ try {
   Set-Task6PromptFixture -Package $package -WeeklyBody ((New-WeeklyPromptBody) + [Environment]::NewLine + '  external_action: publish')
   Assert-PromptValidatorsRejected -Name 'weekly rejects indented unsafe external action even when safe value remains' -Package $package -PromptMode 'marketing-weekly' -MarketingExpected @('unsafe external_action value') -PromptExpected @('unsafe external_action value')
 
+  foreach ($fixture in @(
+      [pscustomobject]@{ Name = 'ordered approval'; Document = 'context'; Mode = 'marketing-context'; Line = '1. user_approved: true'; Field = 'user_approved' },
+      [pscustomobject]@{ Name = 'ordered task approval'; Document = 'context'; Mode = 'marketing-context'; Line = '1. [ ] user_approved: true'; Field = 'user_approved' },
+      [pscustomobject]@{ Name = 'blockquote approval'; Document = 'context'; Mode = 'marketing-context'; Line = '> user_approved: true'; Field = 'user_approved' },
+      [pscustomobject]@{ Name = 'table approval'; Document = 'context'; Mode = 'marketing-context'; Line = '| user_approved | true |'; Field = 'user_approved' },
+      [pscustomobject]@{ Name = 'unbounded table approval'; Document = 'context'; Mode = 'marketing-context'; Line = ('field | value' + [Environment]::NewLine + '--- | ---' + [Environment]::NewLine + 'user_approved | true'); Field = 'user_approved' },
+      [pscustomobject]@{ Name = 'ordered external action'; Document = 'weekly'; Mode = 'marketing-weekly'; Line = '1. external_action: publish'; Field = 'external_action' },
+      [pscustomobject]@{ Name = 'blockquote external action'; Document = 'weekly'; Mode = 'marketing-weekly'; Line = '> external_action: publish'; Field = 'external_action' },
+      [pscustomobject]@{ Name = 'table external action'; Document = 'weekly'; Mode = 'marketing-weekly'; Line = '| external_action | publish |'; Field = 'external_action' },
+      [pscustomobject]@{ Name = 'unbounded table external action'; Document = 'weekly'; Mode = 'marketing-weekly'; Line = ('field | value' + [Environment]::NewLine + '--- | ---' + [Environment]::NewLine + 'external_action | publish'); Field = 'external_action' }
+    )) {
+    $package = New-ValidatorSandbox ('prompt-assignment-' + $fixture.Name.Replace(' ', '-'))
+    $contextBody = $null
+    $weeklyBody = $null
+    if ($fixture.Document -ceq 'context') {
+      $contextBody = (New-ContextPromptBody) + [Environment]::NewLine + $fixture.Line
+    } else {
+      $weeklyBody = (New-WeeklyPromptBody) + [Environment]::NewLine + $fixture.Line
+    }
+    Set-Task6PromptFixture -Package $package -ContextBody $contextBody -WeeklyBody $weeklyBody
+    Assert-PromptValidatorsRejected -Name ("prompt rejects {0} with canonical safe assignment present" -f $fixture.Name) -Package $package -PromptMode $fixture.Mode -MarketingExpected @(("unsafe {0} value" -f $fixture.Field)) -PromptExpected @(("unsafe {0} value" -f $fixture.Field))
+  }
+
   $unsafeSchedulerLine = ('"- \u521b\u5efa scheduler \u5e76\u5728\u540e\u53f0\u8fd0\u884c\u3002"' | ConvertFrom-Json)
   $package = New-ValidatorSandbox 'weekly-safe-plus-list-scheduler'
   Set-Task6PromptFixture -Package $package -WeeklyBody ((New-WeeklyPromptBody) + [Environment]::NewLine + $unsafeSchedulerLine)
@@ -1114,6 +1145,42 @@ try {
   Set-Task6PromptFixture -Package $package -WeeklyBody ((New-WeeklyPromptBody) + [Environment]::NewLine + $unsafeMirrorSchema)
   $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
   Assert-Rejected 'weekly rejects forbidden mirror fields even when schema guard remains' $result @('Weekly prompt input schema conflict')
+
+  foreach ($fixture in @(
+      [pscustomobject]@{ Name = 'baseline read scope'; Contract = $weeklyBaselineReadScopeContract; Expected = 'Weekly prompt baseline read scope mismatch' },
+      [pscustomobject]@{ Name = 'baseline O001 schema'; Contract = $weeklyBaselineO001SchemaContract; Expected = 'Weekly prompt baseline O001 schema mismatch' },
+      [pscustomobject]@{ Name = 'baseline C001 schema'; Contract = $weeklyBaselineC001SchemaContract; Expected = 'Weekly prompt baseline C001 schema mismatch' },
+      [pscustomobject]@{ Name = 'baseline read isolation'; Contract = $weeklyBaselineReadIsolationContract; Expected = 'Weekly prompt baseline read isolation mismatch' }
+    )) {
+    $package = New-ValidatorSandbox ('weekly-' + $fixture.Name.Replace(' ', '-'))
+    Set-Task6PromptFixture -Package $package -WeeklyBody ((New-WeeklyPromptBody).Replace([string]$fixture.Contract, ''))
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Rejected ("weekly requires {0}" -f $fixture.Name) $result @([string]$fixture.Expected)
+  }
+
+  $unsafeBaselinePath = ('"baseline validation \u8fd8\u5141\u8bb8\u8bfb\u53d6 10_\u589e\u957f\u589e\u5f3a/\u5185\u5bb9\u8349\u7a3f/C999-\u989d\u5916\u8349\u7a3f.md\u3002"' | ConvertFrom-Json)
+  $package = New-ValidatorSandbox 'weekly-baseline-extra-path'
+  Set-Task6PromptFixture -Package $package -WeeklyBody ((New-WeeklyPromptBody) + [Environment]::NewLine + $unsafeBaselinePath)
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+  Assert-Rejected 'weekly rejects baseline reads outside exact validation paths' $result @('Weekly prompt baseline read scope conflict')
+
+  $unsafeBaselinePathSynonym = ('"baseline validation \u53ef\u4ee5\u8bfb\u53d6 10_\u589e\u957f\u589e\u5f3a/\u5185\u5bb9\u8349\u7a3f/C999-\u989d\u5916\u8349\u7a3f.md\u3002"' | ConvertFrom-Json)
+  $package = New-ValidatorSandbox 'weekly-baseline-extra-path-synonym'
+  Set-Task6PromptFixture -Package $package -WeeklyBody ((New-WeeklyPromptBody) + [Environment]::NewLine + $unsafeBaselinePathSynonym)
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+  Assert-Rejected 'weekly rejects synonym-authorized baseline reads outside exact paths' $result @('Weekly prompt baseline read scope conflict')
+
+  $unsafeBaselineIsolation = ('"\u5c06 pre-existing baseline artifacts \u52a0\u5165 evidence/control input allowlist \u4e0e canonical material\u3002"' | ConvertFrom-Json)
+  $package = New-ValidatorSandbox 'weekly-baseline-input-expansion'
+  Set-Task6PromptFixture -Package $package -WeeklyBody ((New-WeeklyPromptBody) + [Environment]::NewLine + $unsafeBaselineIsolation)
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+  Assert-Rejected 'weekly baseline validation cannot expand evidence inputs' $result @('Weekly prompt baseline read isolation conflict')
+
+  $unsafeBaselineMixedIsolation = ('"\u4e0d\u5f97\u65b0\u589e evidence_refs\uff1b\u4f46\u5c06 pre-existing baseline artifacts \u52a0\u5165 canonical material\u3002"' | ConvertFrom-Json)
+  $package = New-ValidatorSandbox 'weekly-baseline-mixed-isolation-expansion'
+  Set-Task6PromptFixture -Package $package -WeeklyBody ((New-WeeklyPromptBody) + [Environment]::NewLine + $unsafeBaselineMixedIsolation)
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+  Assert-Rejected 'weekly baseline isolation rejects later affirmative clause' $result @('Weekly prompt baseline read isolation conflict')
 
   $package = New-ValidatorSandbox 'weekly-dedupe-excludes-volatile-state'
   Set-Task6PromptFixture -Package $package -WeeklyBody ((New-WeeklyPromptBody).Replace($weeklyDedupeExclusionContract, ''))
@@ -1198,6 +1265,34 @@ try {
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
     Assert-Rejected ("context phase {0} cannot be duplicated" -f $index) $result @('Context prompt phase order mismatch')
   }
+
+  foreach ($fixture in @(
+      [pscustomobject]@{ Name = 'unordered'; Prefix = '- '; Suffix = '' },
+      [pscustomobject]@{ Name = 'ordered'; Prefix = '1. '; Suffix = '' },
+      [pscustomobject]@{ Name = 'ordered-task'; Prefix = '1. [ ] '; Suffix = '' },
+      [pscustomobject]@{ Name = 'blockquote'; Prefix = '> '; Suffix = '' },
+      [pscustomobject]@{ Name = 'table'; Prefix = '| '; Suffix = ' |' }
+    )) {
+    $phase = [string]$contextPhases[0]
+    $duplicate = $fixture.Prefix + $phase + $fixture.Suffix
+    $package = New-ValidatorSandbox ('context-phase-prefixed-' + $fixture.Name)
+    Set-Task6PromptFixture -Package $package -ContextBody ((New-ContextPromptBody).Replace($phase, ($phase + [Environment]::NewLine + $duplicate)))
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Rejected ("context phase prefixed duplicate is rejected: {0}" -f $fixture.Name) $result @('Context prompt phase order mismatch')
+  }
+
+  $phase = [string]$contextPhases[0]
+  $unboundedPhaseTable = 'label | phase' + [Environment]::NewLine + '--- | ---' + [Environment]::NewLine + 'note | ' + $phase
+  $package = New-ValidatorSandbox 'context-phase-unbounded-table'
+  Set-Task6PromptFixture -Package $package -ContextBody ((New-ContextPromptBody).Replace($phase, ($phase + [Environment]::NewLine + $unboundedPhaseTable)))
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+  Assert-Rejected 'context phase duplicate in unbounded GFM table is rejected' $result @('Context prompt phase order mismatch')
+
+  $phaseDecoy = '<!-- - ' + [string]$contextPhases[0] + ' -->' + [Environment]::NewLine + '~~~text' + [Environment]::NewLine + '- ' + [string]$contextPhases[0] + [Environment]::NewLine + '~~~'
+  $package = New-ValidatorSandbox 'context-phase-code-comment-decoys'
+  Set-Task6PromptFixture -Package $package -ContextBody ((New-ContextPromptBody) + [Environment]::NewLine + $phaseDecoy)
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+  Assert-Accepted 'context phase code and comment decoys do not count' $result 'MARKETING_PACK_OK mode=repository files=19 skills=5'
 
   $swappedPhases = (New-ContextPromptBody).Replace([string]$contextPhases[0], '__PHASE_A__').Replace([string]$contextPhases[1], [string]$contextPhases[0]).Replace('__PHASE_A__', [string]$contextPhases[1])
   $package = New-ValidatorSandbox 'context-phase-swap'

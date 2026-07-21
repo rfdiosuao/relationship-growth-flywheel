@@ -9,7 +9,7 @@
 1. 阅读[微信实战版主教程](wechat-growth-flywheel-tutorial/微信增长飞轮保姆级教程.md)。
 2. 复制[核心 Starter Vault](wechat-growth-flywheel-tutorial/starter-vault/微信增长飞轮/README.md)。
 3. 使用[核心一键建库提示词](wechat-growth-flywheel-tutorial/Codex一键建库总提示词.md)。
-4. 核心建库完成后，可选择安装 Marketing Skills 增长增强包。
+4. 核心建库完成并通过最终验收后，可选择安装 [Marketing Skills 增长增强包](wechat-growth-flywheel-tutorial/extensions/marketing-skills-growth-pack/README.md)。
 
 ## 安全边界
 
