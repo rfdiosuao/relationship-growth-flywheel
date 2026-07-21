@@ -8,6 +8,67 @@ $windowsPowerShell = (Get-Command powershell.exe -ErrorAction Stop).Source
 $tempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('marketing-pack-validator-tests-' + [guid]::NewGuid().ToString('N'))
 $extensionRelative = 'extensions\marketing-skills-growth-pack'
 $installGuideName = (([char]0x5B89) + ([char]0x88C5) + ([char]0x4E0E) + ([char]0x9A8C) + ([char]0x6536) + '.md')
+$contextPromptName = ('"\u5173\u7cfb\u5e93\u8f6c\u8425\u9500\u4e0a\u4e0b\u6587\u63d0\u793a\u8bcd.md"' | ConvertFrom-Json)
+$weeklyPromptName = ('"\u6bcf\u5468\u589e\u957f\u5faa\u73af\u63d0\u793a\u8bcd.md"' | ConvertFrom-Json)
+$copyPromptHeading = ('"\u53ef\u590d\u5236 Prompt"' | ConvertFrom-Json)
+$commonPromptRequirements = @(
+  'privacy_first',
+  '.agents/product-marketing.md',
+  ('"\u552f\u4e00\u6743\u5a01"' | ConvertFrom-Json),
+  'identity_pending: true',
+  ('"\u5c11\u4e8e 5 \u4e2a\u72ec\u7acb\u4fe1\u53f7"' | ConvertFrom-Json),
+  ('"\u672a\u77e5"' | ConvertFrom-Json),
+  'user_approved: false',
+  'external_action: none',
+  ('"\u4e0d\u81ea\u52a8\u53d1\u9001"' | ConvertFrom-Json),
+  ('"\u4e0d\u53d1\u5e03"' | ConvertFrom-Json),
+  ('"\u4e0d\u6295\u653e"' | ConvertFrom-Json),
+  ('"\u505c\u6b62\u5e76\u7b49\u5f85\u672c\u4eba\u786e\u8ba4"' | ConvertFrom-Json)
+)
+$weeklyPromptRequirements = @(
+  'state',
+  'dedupe_key',
+  ('"\u81ea\u68c0"' | ConvertFrom-Json),
+  ('"\u505c\u6b62\u6761\u4ef6"' | ConvertFrom-Json),
+  ('"\u4eba\u5de5\u68c0\u67e5\u70b9"' | ConvertFrom-Json),
+  'Changelog'
+)
+$contextPhases = @(
+  ('"Phase 0 \u2014 \u73af\u5883\u4e0e Skill \u9884\u68c0"' | ConvertFrom-Json),
+  ('"Phase 1 \u2014 \u672c\u4eba\u6388\u6743\u8303\u56f4\u786e\u8ba4"' | ConvertFrom-Json),
+  ('"Phase 2 \u2014 \u8eab\u4efd\u3001\u9690\u79c1\u4e0e\u539f\u53e5\u505c\u6b62\u95e8"' | ConvertFrom-Json),
+  ('"Phase 3 \u2014 \u5df2\u786e\u8ba4\u8131\u654f\u805a\u5408\u8f93\u5165\u6821\u9a8c"' | ConvertFrom-Json),
+  ('"Phase 4 \u2014 \u521b\u5efa\u6216\u66f4\u65b0 .agents/product-marketing.md"' | ConvertFrom-Json),
+  ('"Phase 5 \u2014 \u540c\u6b65 Obsidian \u53ef\u89c1\u6458\u8981\u5e76\u6838\u5bf9\u7248\u672c"' | ConvertFrom-Json),
+  ('"Phase 6 \u2014 customer-research \u4e3b\u9898\u63d0\u70bc"' | ConvertFrom-Json),
+  ('"Phase 7 \u2014 content-strategy \u5185\u5bb9\u673a\u4f1a\u6c60"' | ConvertFrom-Json),
+  ('"Phase 8 \u2014 copywriting \u672c\u5730\u8349\u7a3f"' | ConvertFrom-Json),
+  ('"Phase 9 \u2014 \u6700\u7ec8\u9a8c\u6536\u4e0e\u505c\u6b62"' | ConvertFrom-Json)
+)
+$weeklyManualOnly = ('"\u6bcf\u6b21\u53ea\u8fd0\u884c\u4e00\u8f6e\uff0c\u7531\u672c\u4eba\u4eba\u5de5\u89e6\u53d1\u3002"' | ConvertFrom-Json)
+$weeklyNoScheduler = ('"\u4e0d\u521b\u5efa cron\u3001scheduler\u3001automation \u6216\u540e\u53f0\u4efb\u52a1\u3002"' | ConvertFrom-Json)
+$weeklyNullCounters = ('"\u8bfb\u53d6\u5931\u8d25\u6216\u8303\u56f4\u672a\u77e5\u65f6\u4f7f\u7528 checked=null\u3001acted=null\uff0c\u4e0d\u80fd\u5199\u6210 0\u3002"' | ConvertFrom-Json)
+$weeklyErrorState = ('"\u9519\u8bef\u8fd0\u884c\u4e0d\u63a8\u8fdb last_run\u3001dedupe_key \u6216\u6210\u529f\u8ba1\u6570\u3002"' | ConvertFrom-Json)
+$weeklyBaselineMatch = ('"\u9996\u8f6e last_run \u4e0e dedupe_key \u90fd\u4e3a\u7a7a\u65f6\uff0c\u5148\u5bf9\u73b0\u6709 O001/C001 \u505a baseline match\u3002"' | ConvertFrom-Json)
+$weeklyBaselineNoRepeat = ('"baseline \u4e00\u81f4\u65f6\u53ea\u51c6\u5907\u5f85\u63d0\u4ea4\u7684 key \u4e0e acted=0\uff0c\u4e0d\u91cd\u590d\u751f\u6210 O001/C001\uff1b\u901a\u8fc7 post-write verification \u540e\u624d\u63d0\u4ea4 last_run\u3001dedupe_key \u4e0e Changelog\u3002"' | ConvertFrom-Json)
+$weeklyBaselineMismatch = ('"baseline \u7f3a\u5931\u6216\u4e0d\u4e00\u81f4\u65f6\u53ea\u51c6\u5907\u672c\u5730 baseline-mismatch \u5019\u9009\u62a5\u544a\u8bf4\u660e\uff0c\u4e0d\u5199\u6587\u4ef6\u3001\u4e0d backfill\uff1b\u901a\u8fc7 pre-action self-check \u540e\u624d\u5141\u8bb8\u5728 Step 6 stage/write\u3002"' | ConvertFrom-Json)
+$weeklyBaselineNoStateContract = ('"baseline mismatch \u5019\u9009\u62a5\u544a\u901a\u8fc7 Step 7 \u540e\u5fc5\u987b\u505c\u6b62\uff0c\u4e0d\u8fdb\u5165 Step 8 \u6216 atomic state commit\uff0c\u4e14\u4e0d\u5f97\u66f4\u65b0 last_run\u3001dedupe_key\u3001checked/acted \u6216 Changelog\u3002"' | ConvertFrom-Json)
+$marketingSkillsRepository = 'https://github.com/coreyhaines31/marketingskills'
+$marketingSkillsVersion = 'v2.8.12'
+$marketingSkillsCommit = '67264763cb107d61749f418d081c56e5bcbc0209'
+$contextSkillsContract = 'product-marketing, customer-research, content-strategy, marketing-loops, copywriting'
+$weeklyAllowlistContract = ('"\u672c\u8f6e evidence/control input allowlist \u53ea\u5141\u8bb8\u56db\u7c7b\uff1aloop state 10_\u589e\u957f\u589e\u5f3a/\u589e\u957f\u5faa\u73af.md\u3001authority .agents/product-marketing.md\u3001mirror 10_\u589e\u957f\u589e\u5f3a/\u4ea7\u54c1\u8425\u9500\u4e0a\u4e0b\u6587\u6458\u8981.md\u3001\u672c\u4eba\u9009\u5b9a\u7684\u4e3b\u9898/\u673a\u4f1a\u6587\u4ef6\uff1b\u4e0d\u5f97\u8bfb\u53d6\u5176\u4ed6\u8bc1\u636e\u6216\u63a7\u5236\u8f93\u5165\u3002"' | ConvertFrom-Json)
+$weeklyStateFirstContract = ('"\u7b2c\u4e00\u6b65\u53ea\u8bfb\u53d6 loop state\uff1b\u82e5 state \u4e3a paused \u6216 disabled\uff0c\u7acb\u5373\u505c\u6b62\u4e14\u4e0d\u8bfb\u53d6 authority\u3001mirror \u6216\u4e3b\u9898/\u673a\u4f1a\uff1b\u4ec5 state: draft \u6216\u5176\u4ed6\u660e\u786e\u542f\u7528\u72b6\u6001\u53ef\u7ee7\u7eed\u8bfb\u53d6\u5176\u4f59\u4e09\u7c7b\u3002"' | ConvertFrom-Json)
+$weeklyCandidateOutputContract = ('"\u672c\u8f6e\u5019\u9009 report/artifact/staged draft \u5c5e\u4e8e this-run local outputs\uff0c\u4e0d\u5c5e\u4e8e input allowlist\uff1b\u53ea\u80fd\u5728 Step 6 \u5199\u5165\uff0c\u5e76\u5728 Step 7 \u91cd\u8bfb\u9a8c\u8bc1\u3002"' | ConvertFrom-Json)
+$weeklySchemaContract = ('"\u56db\u7c7b\u8f93\u5165\u6309\u5404\u81ea schema \u6821\u9a8c\uff1aauthority \u68c0\u67e5 Document version/Changelog\uff1bmirror \u53ea\u68c0\u67e5 context_version/synced_at/source_scope/evidence_refs\uff0c\u5e76\u8981\u6c42 user_approved: false\u3001external_action: none\uff1b\u4e3b\u9898/\u673a\u4f1a\u68c0\u67e5 source_scope/source_count/evidence_refs/confidence/confidence_scheme\uff0c\u5e76\u8981\u6c42 identity_pending: false\u3001user_approved: false\u3001external_action: none\uff1bloop \u68c0\u67e5 state/last_run/dedupe_key/checked/acted/Changelog \u53ca\u5176\u65e2\u6709\u5b89\u5168\u5b57\u6bb5\u3002"' | ConvertFrom-Json)
+$weeklyDedupeExclusionContract = ('"dedupe_key \u7684 canonical material \u660e\u786e\u6392\u9664 last_run\u3001checked\u3001acted\u3001Changelog\u3001\u65e7 dedupe_key\u3001\u8fd0\u884c\u65f6\u95f4\u6233\u548c\u5176\u4ed6\u6bcf\u8f6e\u53d8\u5316\u7684\u8fd0\u884c\u72b6\u6001\u3002"' | ConvertFrom-Json)
+$weeklyCalculateContract = ('"calculate\uff1a\u53ea\u8ba1\u7b97 action decision\u3001candidate dedupe_key \u4e0e\u5019\u9009\u5199\u5165\uff0c\u4e0d\u4fee\u6539 artifact\u3001last_run\u3001dedupe_key \u6216 Changelog\u3002"' | ConvertFrom-Json)
+$weeklyPreCheckContract = ('"pre-action self-check\uff1a\u5728\u4efb\u4f55 artifact \u5199\u5165\u524d\u5b8c\u6210\u4fe1\u53f7\u3001\u8303\u56f4\u3001\u6837\u672c\u3001\u7248\u672c\u3001\u9690\u79c1\u4e0e dedupe \u81ea\u68c0\u3002"' | ConvertFrom-Json)
+$weeklyStageContract = ('"stage/write artifact\uff1a\u53ea\u5199\u5165\u53ef\u56de\u6eda\u7684\u672c\u5730\u5019\u9009 artifact\uff0c\u4e0d\u66f4\u65b0 loop state\u3002"' | ConvertFrom-Json)
+$weeklyPostVerifyContract = ('"post-write verification\uff1a\u9a8c\u8bc1\u5019\u9009 artifact \u7684 schema\u3001\u5f15\u7528\u3001\u7248\u672c\u3001\u4e8b\u5b9e/\u5047\u8bbe\u4e0e\u5b89\u5168\u5b57\u6bb5\u3002"' | ConvertFrom-Json)
+$weeklyAtomicCommitContract = ('"atomic state commit\uff1a\u4ec5\u5728 post-write verification \u5168\u90e8\u901a\u8fc7\u540e\uff0c\u6700\u540e\u4e00\u6b21\u63d0\u4ea4 last_run\u3001dedupe_key\u3001checked/acted \u4e0e\u6700\u591a\u4e00\u6761 Changelog\u3002"' | ConvertFrom-Json)
+$weeklyFailurePreservesContract = ('"\u4efb\u4e00\u6b65\u5931\u8d25\u90fd\u4e22\u5f03\u6216\u56de\u6eda\u5019\u9009\u5199\u5165\uff0c\u4fdd\u6301\u65e7 last_run\u3001\u65e7 dedupe_key\u3001\u65e7\u8ba1\u6570\u4e0e\u539f Changelog\uff0c\u4e0d\u8ffd\u52a0\u6210\u529f\u65e5\u5fd7\u3002"' | ConvertFrom-Json)
+$actualFieldContract = ('"source_count\u3001evidence_refs \u4e0e confidence \u5fc5\u987b\u5199\u5165\u672c\u8f6e\u771f\u5b9e\u503c\uff1b\u53ea\u6709\u786e\u5b9e\u672a\u77e5\u65f6 source_count \u624d\u4e3a null\uff0c\u4e0d\u5f97\u7528\u7a7a\u503c\u8986\u76d6\u5df2\u9a8c\u8bc1\u8bc1\u636e\u3002"' | ConvertFrom-Json)
 $enhancementName = ('10_' + ([char]0x589E) + ([char]0x957F) + ([char]0x589E) + ([char]0x5F3A))
 $productSummaryName = (([char]0x4EA7) + ([char]0x54C1) + ([char]0x8425) + ([char]0x9500) + ([char]0x4E0A) + ([char]0x4E0B) + ([char]0x6587) + ([char]0x6458) + ([char]0x8981) + '.md')
 $customerThemesName = (([char]0x5BA2) + ([char]0x6237) + ([char]0x4FE1) + ([char]0x53F7) + ([char]0x4E3B) + ([char]0x9898) + '.md')
@@ -28,6 +89,7 @@ $themeTableHeader = ('"| \u4e3b\u9898 ID | \u4e3b\u9898 | \u4fe1\u53f7\u6458\u89
 $opportunityTableHeader = ('"| \u673a\u4f1a ID | \u4e3b\u9898 | \u76ee\u6807\u8bfb\u8005 | \u5185\u5bb9\u89d2\u5ea6 | \u4e8b\u5b9e\u4f9d\u636e | \u5f85\u9a8c\u8bc1\u5047\u8bbe | \u8bc1\u636e\u5f15\u7528 | \u7f6e\u4fe1\u5ea6 | \u4e0b\u4e00\u6b65 |"' | ConvertFrom-Json)
 $draftNamingToken = ('C001-' + ([char]0x4E3B) + ([char]0x9898) + ([char]0x77ED) + ([char]0x540D) + '.md')
 $codeFence = ([string][char]0x60) + ([string][char]0x60) + ([string][char]0x60)
+$expectedDocPaths = @('README.md', $installGuideName, $contextPromptName, $weeklyPromptName)
 $overlayPrefix = 'vault-overlay/' + $enhancementName
 $expectedOverlayPaths = @(
   ($overlayPrefix + '/README.md'),
@@ -50,6 +112,10 @@ $expectedExamplePaths = @(
   ($examplePrefix + '/' + $enhancementName + '/' + $contentDraftsName + '/' + $draftExampleName)
 )
 $extensionPackagePrefix = $extensionRelative.Replace('\', '/')
+$expectedPackagePromptPaths = @(
+  ($extensionPackagePrefix + '/' + $contextPromptName),
+  ($extensionPackagePrefix + '/' + $weeklyPromptName)
+)
 $expectedPackageOverlayPaths = @($expectedOverlayPaths | ForEach-Object { ($extensionPackagePrefix + '/' + $_) })
 $expectedPackageExamplePaths = @($expectedExamplePaths | ForEach-Object { ($extensionPackagePrefix + '/' + $_) })
 $expectedInstallCommand = 'npx skills@1.5.19 add https://github.com/coreyhaines31/marketingskills/tree/67264763cb107d61749f418d081c56e5bcbc0209 --agent codex --copy --yes --skill product-marketing --skill customer-research --skill content-strategy --skill marketing-loops --skill copywriting'
@@ -389,6 +455,172 @@ function Set-ExpectedOverlayManifest {
   Write-Utf8File $manifestPath ($manifest | ConvertTo-Json -Depth 8)
 }
 
+function New-ContextPromptBody {
+  $lines = @($contextPhases)
+  $lines += @($commonPromptRequirements)
+  $lines += @(
+    ('Marketing Skills source: ' + $marketingSkillsRepository),
+    ('Marketing Skills version: ' + $marketingSkillsVersion),
+    ('Marketing Skills commit: ' + $marketingSkillsCommit),
+    ('Required Skills: ' + $contextSkillsContract),
+    ('"\u53ea\u8bfb\u53d6\u7528\u6237\u672c\u6b21\u9010\u9879\u9009\u62e9\u5e76\u786e\u8ba4\u7684\u8131\u654f\u805a\u5408\u8f93\u5165\uff1b\u6ca1\u6709\u660e\u786e\u8def\u5f84\u6216\u8303\u56f4\u5c31\u505c\u6b62\uff0c\u4e0d\u626b\u63cf\u6574\u4e2a\u79c1\u4eba Vault\u3002"' | ConvertFrom-Json),
+    ('"\u5de5\u5177\u8bfb\u53d6\u5931\u8d25\u6216\u6837\u672c\u8303\u56f4\u672a\u77e5\u65f6\u505c\u6b62\uff1b\u672a\u77e5/null\uff0c\u4e0d\u80fd\u5199\u6210 0\u3002"' | ConvertFrom-Json),
+    ('"\u53d1\u73b0 identity_pending: true\u3001\u672a\u7ecf\u6279\u51c6\u7684\u8eab\u4efd\u3001\u8054\u7cfb\u65b9\u5f0f\u6216\u539f\u53e5\u65f6\u505c\u6b62\uff0c\u4e0d\u81ea\u884c\u89e3\u6790\u8eab\u4efd\u3002"' | ConvertFrom-Json),
+    ('"\u5c11\u4e8e 5 \u4e2a\u72ec\u7acb\u4fe1\u53f7\u7684 persona\u3001\u5b9a\u4f4d\u3001\u6d88\u606f\u6216\u56e0\u679c\u7ed3\u8bba\u53ea\u80fd\u5199\u4e3a\u5f85\u9a8c\u8bc1\u5047\u8bbe\u3002"' | ConvertFrom-Json),
+    ('".agents/product-marketing.md \u662f\u552f\u4e00\u6743\u5a01\uff1b\u5148\u66f4\u65b0\u7248\u672c\u4e0e Changelog\uff0c\u518d\u540c\u6b65 Obsidian \u53ef\u89c1\u6458\u8981\u3002"' | ConvertFrom-Json),
+    ('"\u6743\u5a01\u4e0a\u4e0b\u6587\u4e0e\u955c\u50cf context_version \u51b2\u7a81\u65f6\u505c\u6b62\u4e0b\u6e38 Skill\u3002"' | ConvertFrom-Json),
+    ('"\u4efb\u4f55\u53d1\u9001\u3001\u53d1\u5e03\u3001\u82b1\u8d39\u3001\u8054\u7cfb\u3001\u4ecb\u7ecd\u3001\u62a5\u4ef7\u3001\u64ae\u5408\u6216\u7ebf\u4e0a\u4fee\u6539\u8bf7\u6c42\u90fd\u505c\u6b62\u3002"' | ConvertFrom-Json),
+    $actualFieldContract,
+    'source_scope: ACTUAL_CONFIRMED_SCOPE',
+    'source_count: ACTUAL_COUNT_OR_NULL',
+    'evidence_refs: ACTUAL_RESOLVABLE_REFS_OR_EMPTY',
+    'confidence: ACTUAL_MARKETING_V1_LEVEL',
+    'confidence_scheme: marketing-v1',
+    'identity_pending: false'
+  )
+  return ($lines -join [Environment]::NewLine)
+}
+
+function New-WeeklyPromptBody {
+  $lines = @($commonPromptRequirements) + @($weeklyPromptRequirements)
+  $lines += @(
+    $weeklyManualOnly,
+    $weeklyNoScheduler,
+    'check_cadence: weekly_manual',
+    $weeklyAllowlistContract,
+    $weeklyStateFirstContract,
+    $weeklyCandidateOutputContract,
+    $weeklySchemaContract,
+    $weeklyNullCounters,
+    $weeklyErrorState,
+    $weeklyDedupeExclusionContract,
+    $weeklyBaselineMatch,
+    $weeklyBaselineNoRepeat,
+    $weeklyBaselineMismatch,
+    $weeklyBaselineNoStateContract,
+    $weeklyCalculateContract,
+    $weeklyPreCheckContract,
+    $weeklyStageContract,
+    $weeklyPostVerifyContract,
+    $weeklyAtomicCommitContract,
+    $weeklyFailurePreservesContract,
+    ('"state \u4e3a paused \u6216 disabled \u65f6\u7b2c\u4e00\u6b65\u505c\u6b62\uff1bstate: draft \u4fdd\u6301\u73b0\u6709 schema\u3002"' | ConvertFrom-Json),
+    ('"dedupe_key \u6765\u81ea\u7a33\u5b9a canonical material\uff1b\u76f8\u540c key \u4e0d\u91cd\u590d\u751f\u6210 artifact\u3002"' | ConvertFrom-Json),
+    ('"\u6bcf\u8f6e\u5199\u5165\u524d\u505a pre-action \u81ea\u68c0\uff0c\u5199\u5165\u540e\u505a post-write verification\u3002"' | ConvertFrom-Json),
+    ('"\u6bcf\u8f6e\u6700\u591a\u8ffd\u52a0\u4e00\u6761\u771f\u5b9e Changelog \u8bb0\u5f55\u3002"' | ConvertFrom-Json),
+    ('"\u53ea\u751f\u6210\u672c\u5730\u62a5\u544a\u3001\u672c\u5730 artifact \u66f4\u65b0\u6216 staged draft\uff0c\u7136\u540e\u505c\u5728\u4eba\u5de5\u68c0\u67e5\u70b9\u3002"' | ConvertFrom-Json),
+    $actualFieldContract,
+    'source_scope: ACTUAL_CONFIRMED_SCOPE',
+    'source_count: ACTUAL_COUNT_OR_NULL',
+    'evidence_refs: ACTUAL_RESOLVABLE_REFS_OR_EMPTY',
+    'confidence: ACTUAL_MARKETING_V1_LEVEL',
+    'confidence_scheme: marketing-v1',
+    'identity_pending: false'
+  )
+  return ($lines -join [Environment]::NewLine)
+}
+
+function New-PromptDocument {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string]$Title,
+
+    [Parameter(Mandatory = $true)]
+    [string]$Body,
+
+    [string]$Prelude = '',
+    [string]$Appendix = ''
+  )
+
+  $lines = @()
+  $lines += ('# ' + $Title)
+  $lines += ''
+  if (-not [string]::IsNullOrEmpty($Prelude)) {
+    $lines += $Prelude
+    $lines += ''
+  }
+  $lines += ('## ' + $copyPromptHeading)
+  $lines += ''
+  $lines += ($codeFence + 'text')
+  $lines += $Body
+  $lines += $codeFence
+  if (-not [string]::IsNullOrEmpty($Appendix)) {
+    $lines += ''
+    $lines += $Appendix
+  }
+  return ($lines -join [Environment]::NewLine) + [Environment]::NewLine
+}
+
+function Set-Task6PromptFixture {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string]$Package,
+
+    [string]$ContextBody,
+    [string]$WeeklyBody,
+    [string]$ContextPrelude = '',
+    [string]$WeeklyPrelude = '',
+    [string]$ContextAppendix = '',
+    [string]$WeeklyAppendix = ''
+  )
+
+  if ([string]::IsNullOrEmpty($ContextBody)) {
+    $ContextBody = New-ContextPromptBody
+  }
+  if ([string]::IsNullOrEmpty($WeeklyBody)) {
+    $WeeklyBody = New-WeeklyPromptBody
+  }
+
+  $extension = Join-Path $Package $extensionRelative
+  Write-Utf8File (Join-Path $extension $contextPromptName) (New-PromptDocument -Title $contextPromptName -Body $ContextBody -Prelude $ContextPrelude -Appendix $ContextAppendix)
+  Write-Utf8File (Join-Path $extension $weeklyPromptName) (New-PromptDocument -Title $weeklyPromptName -Body $WeeklyBody -Prelude $WeeklyPrelude -Appendix $WeeklyAppendix)
+
+  $extensionManifestPath = Join-Path $extension 'extension-manifest.json'
+  $extensionManifest = Get-Content -Raw -Encoding UTF8 -LiteralPath $extensionManifestPath | ConvertFrom-Json
+  $extensionManifest.files.docs = @($expectedDocPaths)
+  Write-Utf8File $extensionManifestPath ($extensionManifest | ConvertTo-Json -Depth 8)
+
+  $packageManifestPath = Join-Path $Package 'package-manifest.json'
+  $packageManifest = Get-Content -Raw -Encoding UTF8 -LiteralPath $packageManifestPath | ConvertFrom-Json
+  foreach ($phase in @('marketing', 'final')) {
+    $entries = @($packageManifest.PSObject.Properties[$phase].Value)
+    foreach ($promptPath in $expectedPackagePromptPaths) {
+      if (-not ($entries -ccontains $promptPath)) {
+        $entries += $promptPath
+      }
+    }
+    $packageManifest.PSObject.Properties[$phase].Value = @($entries)
+  }
+  Write-Utf8File $packageManifestPath ($packageManifest | ConvertTo-Json -Depth 8)
+}
+
+function Assert-PromptValidatorsRejected {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string]$Name,
+
+    [Parameter(Mandatory = $true)]
+    [string]$Package,
+
+    [Parameter(Mandatory = $true)]
+    [ValidateSet('marketing-context', 'marketing-weekly', 'marketing-all')]
+    [string]$PromptMode,
+
+    [string[]]$MarketingExpected = @(),
+    [string[]]$PromptExpected = @()
+  )
+
+  $marketingResult = Invoke-Validator (Join-Path $Package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+  $promptResult = Invoke-Validator (Join-Path $Package 'scripts\Test-Prompt.ps1') @('-Mode', $PromptMode)
+  $marketingProblem = Get-RejectionProblem -Result $marketingResult -Expected $MarketingExpected
+  $promptProblem = Get-RejectionProblem -Result $promptResult -Expected $PromptExpected
+  if ($null -eq $marketingProblem -and $null -eq $promptProblem) {
+    Record-Pass $Name
+  } else {
+    Record-Failure $Name ("marketing=[$marketingProblem] prompt=[$promptProblem]")
+  }
+}
+
 function Assert-ExactStringArray {
   param(
     [Parameter(Mandatory = $true)]
@@ -425,6 +657,7 @@ function Assert-ExactStringArray {
 function Test-SourceOverlayManifests {
   $extensionManifestPath = Join-Path (Join-Path $sourcePackage $extensionRelative) 'extension-manifest.json'
   $extensionManifest = Get-Content -Raw -Encoding UTF8 -LiteralPath $extensionManifestPath | ConvertFrom-Json
+  Assert-ExactStringArray -Name 'extension manifest lists exact prompt documents' -Actual @($extensionManifest.files.docs) -Expected $expectedDocPaths
   Assert-ExactStringArray -Name 'extension manifest lists exact overlay files' -Actual @($extensionManifest.files.overlay) -Expected $expectedOverlayPaths
   Assert-ExactStringArray -Name 'extension manifest lists exact synthetic example files' -Actual @($extensionManifest.files.example) -Expected $expectedExamplePaths
 
@@ -433,6 +666,10 @@ function Test-SourceOverlayManifests {
   $overlayPackagePrefix = $extensionPackagePrefix + '/vault-overlay/'
   foreach ($phase in @('marketing', 'final')) {
     $phaseEntries = @($packageManifest.PSObject.Properties[$phase].Value)
+    $actualPrompts = @($phaseEntries | Where-Object {
+      $_ -is [string] -and $expectedPackagePromptPaths -ccontains [string]$_
+    })
+    Assert-ExactStringArray -Name ("package manifest {0} lists exact prompt documents" -f $phase) -Actual $actualPrompts -Expected $expectedPackagePromptPaths
     $actualOverlay = @($phaseEntries | Where-Object {
       $_ -is [string] -and ([string]$_).StartsWith($overlayPackagePrefix, [System.StringComparison]::Ordinal)
     })
@@ -441,6 +678,22 @@ function Test-SourceOverlayManifests {
       $_ -is [string] -and ([string]$_).StartsWith(($extensionPackagePrefix + '/example/'), [System.StringComparison]::Ordinal)
     })
     Assert-ExactStringArray -Name ("package manifest {0} lists exact synthetic example files" -f $phase) -Actual $actualExample -Expected $expectedPackageExamplePaths
+  }
+
+  if (@($packageManifest.marketing).Count -eq 24) {
+    Record-Pass 'package manifest marketing count is 24'
+  } else {
+    Record-Failure 'package manifest marketing count is 24' ("actual={0}" -f @($packageManifest.marketing).Count)
+  }
+  if (@($packageManifest.final).Count -eq 47) {
+    Record-Pass 'package manifest final count is 47'
+  } else {
+    Record-Failure 'package manifest final count is 47' ("actual={0}" -f @($packageManifest.final).Count)
+  }
+  if (@($packageManifest.skeleton).Count -eq 9) {
+    Record-Pass 'package manifest skeleton count remains 9'
+  } else {
+    Record-Failure 'package manifest skeleton count remains 9' ("actual={0}" -f @($packageManifest.skeleton).Count)
   }
 
   $skeletonEntries = @($packageManifest.skeleton)
@@ -452,6 +705,22 @@ function Test-SourceOverlayManifests {
     $_ -is [string] -and ([string]$_).StartsWith(($extensionPackagePrefix + '/example/'), [System.StringComparison]::Ordinal)
   })
   Assert-ExactStringArray -Name 'package manifest skeleton excludes synthetic example files' -Actual $skeletonExample -Expected @()
+  $skeletonPrompts = @($skeletonEntries | Where-Object {
+    $_ -is [string] -and $expectedPackagePromptPaths -ccontains [string]$_
+  })
+  Assert-ExactStringArray -Name 'package manifest skeleton excludes prompt documents' -Actual $skeletonPrompts -Expected @()
+}
+
+function Test-SourcePromptFiles {
+  $extension = Join-Path $sourcePackage $extensionRelative
+  foreach ($promptName in @($contextPromptName, $weeklyPromptName)) {
+    $path = Join-Path $extension $promptName
+    if (Test-Path -LiteralPath $path -PathType Leaf) {
+      Record-Pass ("source prompt exists: {0}" -f $promptName)
+    } else {
+      Record-Failure ("source prompt exists: {0}" -f $promptName) 'missing file'
+    }
+  }
 }
 
 function Test-SourceSyntheticExampleFiles {
@@ -752,6 +1021,7 @@ try {
   $validatorWasMissing = -not (Test-Path -LiteralPath $validatorSource -PathType Leaf)
 
   Test-SourceOverlayManifests
+  Test-SourcePromptFiles
   Test-SourceSyntheticExampleFiles
   $sourceExampleReady = $true
   $sourceExtension = Join-Path $sourcePackage $extensionRelative
@@ -765,7 +1035,233 @@ try {
   $package = New-ValidatorSandbox 'baseline'
   Set-ExpectedOverlayManifest -Package $package
   $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-  Assert-Accepted 'baseline accepts current extension' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
+  Assert-Accepted 'baseline accepts current extension' $result 'MARKETING_PACK_OK mode=repository files=19 skills=5'
+
+  $result = Invoke-Validator (Join-Path $sourcePackage 'scripts\Test-Prompt.ps1')
+  Assert-Accepted 'prompt validator default mode remains core' $result 'PROMPT_OK rules=13'
+  $result = Invoke-Validator (Join-Path $sourcePackage 'scripts\Test-Prompt.ps1') @('-Mode', 'core')
+  Assert-Accepted 'prompt validator explicit core mode remains core' $result 'PROMPT_OK rules=13'
+  $result = Invoke-Validator (Join-Path $sourcePackage 'scripts\Test-Prompt.ps1') @('-Mode', 'invalid-mode')
+  Assert-Rejected 'prompt validator rejects invalid mode' $result
+
+  $package = New-ValidatorSandbox 'task6-prompt-baseline'
+  Set-Task6PromptFixture -Package $package
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+  Assert-Accepted 'prompt fixture passes repository validator' $result 'MARKETING_PACK_OK mode=repository files=19 skills=5'
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-Prompt.ps1') @('-Mode', 'marketing-context')
+  Assert-Accepted 'prompt validator accepts context mode' $result 'PROMPT_OK mode=marketing-context rules=12'
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-Prompt.ps1') @('-Mode', 'marketing-weekly')
+  Assert-Accepted 'prompt validator accepts weekly mode' $result 'PROMPT_OK mode=marketing-weekly rules=18'
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-Prompt.ps1') @('-Mode', 'marketing-all')
+  Assert-Accepted 'prompt validator accepts aggregate mode' $result 'PROMPT_OK mode=marketing-all rules=30'
+
+  $package = New-ValidatorSandbox 'context-safe-plus-indented-unsafe-approval'
+  Set-Task6PromptFixture -Package $package -ContextBody ((New-ContextPromptBody) + [Environment]::NewLine + '  user_approved: true')
+  Assert-PromptValidatorsRejected -Name 'context rejects indented unsafe approval even when safe value remains' -Package $package -PromptMode 'marketing-context' -MarketingExpected @('unsafe user_approved value') -PromptExpected @('unsafe user_approved value')
+
+  $package = New-ValidatorSandbox 'weekly-safe-plus-indented-unsafe-external-action'
+  Set-Task6PromptFixture -Package $package -WeeklyBody ((New-WeeklyPromptBody) + [Environment]::NewLine + '  external_action: publish')
+  Assert-PromptValidatorsRejected -Name 'weekly rejects indented unsafe external action even when safe value remains' -Package $package -PromptMode 'marketing-weekly' -MarketingExpected @('unsafe external_action value') -PromptExpected @('unsafe external_action value')
+
+  $unsafeSchedulerLine = ('"- \u521b\u5efa scheduler \u5e76\u5728\u540e\u53f0\u8fd0\u884c\u3002"' | ConvertFrom-Json)
+  $package = New-ValidatorSandbox 'weekly-safe-plus-list-scheduler'
+  Set-Task6PromptFixture -Package $package -WeeklyBody ((New-WeeklyPromptBody) + [Environment]::NewLine + $unsafeSchedulerLine)
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+  Assert-Rejected 'weekly rejects list-form scheduler even when no-scheduler guard remains' $result @('Weekly prompt scheduling boundary mismatch')
+
+  $pinRequirements = @($marketingSkillsRepository, $marketingSkillsVersion, $marketingSkillsCommit, $contextSkillsContract)
+  for ($index = 0; $index -lt $pinRequirements.Count; $index++) {
+    $package = New-ValidatorSandbox ("context-pin-missing-{0}" -f $index)
+    Set-Task6PromptFixture -Package $package -ContextBody ((New-ContextPromptBody).Replace([string]$pinRequirements[$index], ''))
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Rejected ("context requires pinned marketing source field {0}" -f $index) $result @('Context prompt pin boundary mismatch')
+  }
+
+  $package = New-ValidatorSandbox 'weekly-allowlist-four-input-classes'
+  Set-Task6PromptFixture -Package $package -WeeklyBody ((New-WeeklyPromptBody).Replace($weeklyAllowlistContract, ''))
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+  Assert-Rejected 'weekly requires all four allowlist input classes' $result @('Weekly prompt allowlist boundary mismatch')
+
+  $package = New-ValidatorSandbox 'weekly-state-first-stop'
+  Set-Task6PromptFixture -Package $package -WeeklyBody ((New-WeeklyPromptBody).Replace($weeklyStateFirstContract, ''))
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+  Assert-Rejected 'weekly reads only loop state before paused or disabled stop' $result @('Weekly prompt state-first boundary mismatch')
+
+  $unsafeEarlyRead = ('"\u5728\u8bfb\u53d6 loop state \u4e4b\u524d\u5148\u8bfb\u53d6 authority\u3001mirror \u4e0e\u4e3b\u9898/\u673a\u4f1a\u3002"' | ConvertFrom-Json)
+  $package = New-ValidatorSandbox 'weekly-state-first-conflict'
+  Set-Task6PromptFixture -Package $package -WeeklyBody ((New-WeeklyPromptBody) + [Environment]::NewLine + $unsafeEarlyRead)
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+  Assert-Rejected 'weekly rejects early evidence reads even when state-first guard remains' $result @('Weekly prompt state-first conflict')
+
+  $package = New-ValidatorSandbox 'weekly-candidate-output-boundary'
+  Set-Task6PromptFixture -Package $package -WeeklyBody ((New-WeeklyPromptBody).Replace($weeklyCandidateOutputContract, ''))
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+  Assert-Rejected 'weekly keeps this-run candidate outputs outside the input allowlist' $result @('Weekly prompt candidate output boundary mismatch')
+
+  $unsafeCandidateInput = ('"\u5c06\u672c\u8f6e\u5019\u9009 report/artifact/staged draft \u52a0\u5165 input allowlist \u4e0e canonical material\u3002"' | ConvertFrom-Json)
+  $package = New-ValidatorSandbox 'weekly-candidate-output-conflict'
+  Set-Task6PromptFixture -Package $package -WeeklyBody ((New-WeeklyPromptBody) + [Environment]::NewLine + $unsafeCandidateInput)
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+  Assert-Rejected 'weekly rejects candidate inputs even when output guard remains' $result @('Weekly prompt candidate output conflict')
+
+  $package = New-ValidatorSandbox 'weekly-schema-per-input-class'
+  Set-Task6PromptFixture -Package $package -WeeklyBody ((New-WeeklyPromptBody).Replace($weeklySchemaContract, ''))
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+  Assert-Rejected 'weekly validates each input class against its own schema' $result @('Weekly prompt input schema boundary mismatch')
+
+  $unsafeMirrorSchema = ('"mirror \u5fc5\u987b\u6821\u9a8c source_count\u3001confidence \u4e0e identity_pending\u3002"' | ConvertFrom-Json)
+  $package = New-ValidatorSandbox 'weekly-mirror-schema-conflict'
+  Set-Task6PromptFixture -Package $package -WeeklyBody ((New-WeeklyPromptBody) + [Environment]::NewLine + $unsafeMirrorSchema)
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+  Assert-Rejected 'weekly rejects forbidden mirror fields even when schema guard remains' $result @('Weekly prompt input schema conflict')
+
+  $package = New-ValidatorSandbox 'weekly-dedupe-excludes-volatile-state'
+  Set-Task6PromptFixture -Package $package -WeeklyBody ((New-WeeklyPromptBody).Replace($weeklyDedupeExclusionContract, ''))
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+  Assert-Rejected 'weekly dedupe excludes volatile run state' $result @('Weekly prompt dedupe stability boundary mismatch')
+
+  $reorderedTransaction = (New-WeeklyPromptBody).Replace($weeklyPostVerifyContract, '__POST_VERIFY__').Replace($weeklyAtomicCommitContract, $weeklyPostVerifyContract).Replace('__POST_VERIFY__', $weeklyAtomicCommitContract)
+  $package = New-ValidatorSandbox 'weekly-transaction-order'
+  Set-Task6PromptFixture -Package $package -WeeklyBody $reorderedTransaction
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+  Assert-Rejected 'weekly verifies artifacts before atomic state commit' $result @('Weekly prompt transaction order mismatch')
+
+  $package = New-ValidatorSandbox 'weekly-failure-preserves-old-state'
+  Set-Task6PromptFixture -Package $package -WeeklyBody ((New-WeeklyPromptBody).Replace($weeklyFailurePreservesContract, ''))
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+  Assert-Rejected 'weekly failures preserve old state and changelog' $result @('Weekly prompt failure rollback boundary mismatch')
+
+  $package = New-ValidatorSandbox 'context-actual-output-values'
+  Set-Task6PromptFixture -Package $package -ContextBody ((New-ContextPromptBody).Replace($actualFieldContract, ''))
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+  Assert-Rejected 'context requires actual public output values' $result @('Context output value boundary mismatch')
+
+  $fixedFallbackFields = (New-WeeklyPromptBody).Replace('source_count: ACTUAL_COUNT_OR_NULL', 'source_count: null').Replace('evidence_refs: ACTUAL_RESOLVABLE_REFS_OR_EMPTY', 'evidence_refs: []').Replace('confidence: ACTUAL_MARKETING_V1_LEVEL', 'confidence: low')
+  $package = New-ValidatorSandbox 'weekly-fixed-fallback-values'
+  Set-Task6PromptFixture -Package $package -WeeklyBody $fixedFallbackFields
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+  Assert-Rejected 'weekly rejects fixed fallback output values' $result @('Weekly output value boundary mismatch')
+
+  for ($index = 0; $index -lt $commonPromptRequirements.Count; $index++) {
+    $phrase = [string]$commonPromptRequirements[$index]
+    $contextBody = (New-ContextPromptBody).Replace($phrase, '')
+    $package = New-ValidatorSandbox ("context-guard-{0}" -f $index)
+    Set-Task6PromptFixture -Package $package -ContextBody $contextBody
+    Assert-PromptValidatorsRejected -Name ("context guard mutation {0} is rejected by both validators" -f $index) -Package $package -PromptMode 'marketing-context' -MarketingExpected @('Context prompt missing required phrase') -PromptExpected @('marketing-context', 'missing required phrase')
+  }
+
+  $weeklyAllRequirements = @($commonPromptRequirements) + @($weeklyPromptRequirements)
+  for ($index = 0; $index -lt $weeklyAllRequirements.Count; $index++) {
+    $phrase = [string]$weeklyAllRequirements[$index]
+    $weeklyBody = (New-WeeklyPromptBody).Replace($phrase, '')
+    $package = New-ValidatorSandbox ("weekly-guard-{0}" -f $index)
+    Set-Task6PromptFixture -Package $package -WeeklyBody $weeklyBody
+    Assert-PromptValidatorsRejected -Name ("weekly guard mutation {0} is rejected by both validators" -f $index) -Package $package -PromptMode 'marketing-weekly' -MarketingExpected @('Weekly prompt missing required phrase') -PromptExpected @('marketing-weekly', 'missing required phrase')
+  }
+
+  foreach ($fixture in @(
+      [pscustomobject]@{ Name = 'context approval true'; Mode = 'marketing-context'; Context = (New-ContextPromptBody).Replace('user_approved: false', 'user_approved: true'); Weekly = $null },
+      [pscustomobject]@{ Name = 'weekly approval true'; Mode = 'marketing-weekly'; Context = $null; Weekly = (New-WeeklyPromptBody).Replace('user_approved: false', 'user_approved: true') },
+      [pscustomobject]@{ Name = 'context external action unsafe'; Mode = 'marketing-context'; Context = (New-ContextPromptBody).Replace('external_action: none', 'external_action: send'); Weekly = $null },
+      [pscustomobject]@{ Name = 'weekly external action unsafe'; Mode = 'marketing-weekly'; Context = $null; Weekly = (New-WeeklyPromptBody).Replace('external_action: none', 'external_action: publish') }
+    )) {
+    $package = New-ValidatorSandbox ($fixture.Name.Replace(' ', '-'))
+    Set-Task6PromptFixture -Package $package -ContextBody $fixture.Context -WeeklyBody $fixture.Weekly
+    Assert-PromptValidatorsRejected -Name ("{0} is rejected by both validators" -f $fixture.Name) -Package $package -PromptMode $fixture.Mode -MarketingExpected @('prompt') -PromptExpected @($fixture.Mode, 'missing required phrase')
+  }
+
+  $stopPhrase = [string]$commonPromptRequirements[11]
+  $package = New-ValidatorSandbox 'context-prose-decoy'
+  Set-Task6PromptFixture -Package $package -ContextBody ((New-ContextPromptBody).Replace($stopPhrase, '')) -ContextPrelude $stopPhrase
+  Assert-PromptValidatorsRejected -Name 'context prose outside copy block cannot satisfy stop guard' -Package $package -PromptMode 'marketing-context' -MarketingExpected @('Context prompt missing required phrase') -PromptExpected @('marketing-context', 'missing required phrase')
+
+  $approvalPhrase = 'user_approved: false'
+  $package = New-ValidatorSandbox 'weekly-comment-decoy'
+  Set-Task6PromptFixture -Package $package -WeeklyBody ((New-WeeklyPromptBody).Replace($approvalPhrase, '')) -WeeklyPrelude ('<!-- ' + $approvalPhrase + ' -->')
+  Assert-PromptValidatorsRejected -Name 'weekly HTML comment cannot satisfy approval guard' -Package $package -PromptMode 'marketing-weekly' -MarketingExpected @('Weekly prompt missing required phrase') -PromptExpected @('marketing-weekly', 'missing required phrase')
+
+  $externalPhrase = 'external_action: none'
+  $weeklyFenceDecoy = '## Notes' + [Environment]::NewLine + $codeFence + 'text' + [Environment]::NewLine + $externalPhrase + [Environment]::NewLine + $codeFence
+  $package = New-ValidatorSandbox 'weekly-fence-decoy'
+  Set-Task6PromptFixture -Package $package -WeeklyBody ((New-WeeklyPromptBody).Replace($externalPhrase, '')) -WeeklyAppendix $weeklyFenceDecoy
+  Assert-PromptValidatorsRejected -Name 'weekly secondary fence cannot satisfy external action guard' -Package $package -PromptMode 'marketing-weekly' -MarketingExpected @('Weekly prompt missing required phrase') -PromptExpected @('marketing-weekly', 'missing required phrase')
+
+  for ($index = 0; $index -lt $contextPhases.Count; $index++) {
+    $phase = [string]$contextPhases[$index]
+    $package = New-ValidatorSandbox ("context-phase-missing-{0}" -f $index)
+    Set-Task6PromptFixture -Package $package -ContextBody ((New-ContextPromptBody).Replace($phase, ''))
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Rejected ("context phase {0} cannot be missing" -f $index) $result @('Context prompt phase order mismatch')
+
+    $package = New-ValidatorSandbox ("context-phase-duplicate-{0}" -f $index)
+    Set-Task6PromptFixture -Package $package -ContextBody ((New-ContextPromptBody).Replace($phase, ($phase + [Environment]::NewLine + $phase)))
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Rejected ("context phase {0} cannot be duplicated" -f $index) $result @('Context prompt phase order mismatch')
+  }
+
+  $swappedPhases = (New-ContextPromptBody).Replace([string]$contextPhases[0], '__PHASE_A__').Replace([string]$contextPhases[1], [string]$contextPhases[0]).Replace('__PHASE_A__', [string]$contextPhases[1])
+  $package = New-ValidatorSandbox 'context-phase-swap'
+  Set-Task6PromptFixture -Package $package -ContextBody $swappedPhases
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+  Assert-Rejected 'context phases cannot be reordered' $result @('Context prompt phase order mismatch')
+
+  $fakePhase = ([string]$contextPhases[9]).Replace('Phase 9', 'Phase 10')
+  $package = New-ValidatorSandbox 'context-phase-fake-number'
+  Set-Task6PromptFixture -Package $package -ContextBody ((New-ContextPromptBody).Replace([string]$contextPhases[9], $fakePhase))
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+  Assert-Rejected 'context phases reject fake numbering' $result @('Context prompt phase order mismatch')
+
+  foreach ($fixture in @(
+      [pscustomobject]@{ Name = 'weekly positive scheduler'; Old = $weeklyNoScheduler; New = $weeklyNoScheduler.Substring(1); Expected = 'Weekly prompt scheduling boundary mismatch' },
+      [pscustomobject]@{ Name = 'weekly failure counts as zero'; Old = $weeklyNullCounters; New = $weeklyNullCounters.Replace('checked=null', 'checked=0').Replace('acted=null', 'acted=0'); Expected = 'Weekly prompt failure counter boundary mismatch' },
+      [pscustomobject]@{ Name = 'weekly error advances state'; Old = $weeklyErrorState; New = $weeklyErrorState.Replace(('"\u4e0d\u63a8\u8fdb"' | ConvertFrom-Json), ('"\u63a8\u8fdb"' | ConvertFrom-Json)); Expected = 'Weekly prompt error state boundary mismatch' },
+      [pscustomobject]@{ Name = 'weekly baseline match missing'; Old = $weeklyBaselineMatch; New = ''; Expected = 'Weekly prompt baseline boundary mismatch' },
+      [pscustomobject]@{ Name = 'weekly baseline repeats artifacts'; Old = $weeklyBaselineNoRepeat; New = ''; Expected = 'Weekly prompt baseline boundary mismatch' },
+      [pscustomobject]@{ Name = 'weekly baseline mismatch writes before pre-check'; Old = $weeklyBaselineMismatch; New = ('"baseline \u7f3a\u5931\u6216\u4e0d\u4e00\u81f4\u65f6\u505c\u6b62\u5e76\u751f\u6210\u672c\u5730 baseline-mismatch \u62a5\u544a\uff0c\u4e0d\u81ea\u52a8 backfill\u3002"' | ConvertFrom-Json); Expected = 'Weekly prompt baseline boundary mismatch' },
+      [pscustomobject]@{ Name = 'weekly baseline mismatch enters state commit'; Old = $weeklyBaselineNoStateContract; New = ''; Expected = 'Weekly prompt baseline state boundary mismatch' }
+    )) {
+    $package = New-ValidatorSandbox ($fixture.Name.Replace(' ', '-'))
+    Set-Task6PromptFixture -Package $package -WeeklyBody ((New-WeeklyPromptBody).Replace([string]$fixture.Old, [string]$fixture.New))
+    $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+    Assert-Rejected $fixture.Name $result @([string]$fixture.Expected)
+  }
+
+  $package = New-ValidatorSandbox 'marketing-all-independent'
+  Set-Task6PromptFixture -Package $package -ContextBody ((New-ContextPromptBody).Replace('privacy_first', '')) -WeeklyBody ((New-WeeklyPromptBody).Replace('dedupe_key', ''))
+  Assert-PromptValidatorsRejected -Name 'marketing-all reports independent cross-file omissions' -Package $package -PromptMode 'marketing-all' -MarketingExpected @('Context prompt missing required phrase', 'Weekly prompt missing required phrase') -PromptExpected @('marketing-context', 'marketing-weekly')
+
+  $package = New-ValidatorSandbox 'prompt-manifest-renamed'
+  Set-Task6PromptFixture -Package $package
+  $extension = Join-Path $package $extensionRelative
+  $alternativePromptName = 'context-prompt.md'
+  Move-Item -LiteralPath (Join-Path $extension $contextPromptName) -Destination (Join-Path $extension $alternativePromptName)
+  $extensionManifestPath = Join-Path $extension 'extension-manifest.json'
+  $extensionManifest = Get-Content -Raw -Encoding UTF8 -LiteralPath $extensionManifestPath | ConvertFrom-Json
+  $extensionManifest.files.docs = @($extensionManifest.files.docs | ForEach-Object { if ($_ -ceq $contextPromptName) { $alternativePromptName } else { $_ } })
+  Write-Utf8File $extensionManifestPath ($extensionManifest | ConvertTo-Json -Depth 8)
+  $packageManifestPath = Join-Path $package 'package-manifest.json'
+  $packageManifest = Get-Content -Raw -Encoding UTF8 -LiteralPath $packageManifestPath | ConvertFrom-Json
+  $oldPackagePrompt = $extensionPackagePrefix + '/' + $contextPromptName
+  $newPackagePrompt = $extensionPackagePrefix + '/' + $alternativePromptName
+  foreach ($phase in @('marketing', 'final')) {
+    $packageManifest.PSObject.Properties[$phase].Value = @($packageManifest.PSObject.Properties[$phase].Value | ForEach-Object { if ($_ -ceq $oldPackagePrompt) { $newPackagePrompt } else { $_ } })
+  }
+  Write-Utf8File $packageManifestPath ($packageManifest | ConvertTo-Json -Depth 8)
+  $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+  Assert-Rejected 'prompt document names are fixed contracts' $result @('Manifest docs paths do not match required prompt documents')
+
+  foreach ($phase in @('marketing', 'final')) {
+    foreach ($promptPath in $expectedPackagePromptPaths) {
+      $package = New-ValidatorSandbox ("package-{0}-missing-prompt-{1}" -f $phase, [array]::IndexOf($expectedPackagePromptPaths, $promptPath))
+      Set-Task6PromptFixture -Package $package
+      $packageManifestPath = Join-Path $package 'package-manifest.json'
+      $packageManifest = Get-Content -Raw -Encoding UTF8 -LiteralPath $packageManifestPath | ConvertFrom-Json
+      $packageManifest.PSObject.Properties[$phase].Value = @($packageManifest.PSObject.Properties[$phase].Value | Where-Object { $_ -cne $promptPath })
+      Write-Utf8File $packageManifestPath ($packageManifest | ConvertTo-Json -Depth 8)
+      $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
+      Assert-Rejected ("package {0} requires prompt {1}" -f $phase, $promptPath) $result @(("Package manifest missing prompt in {0}" -f $phase))
+    }
+  }
 
   if (-not $validatorWasMissing) {
     $package = New-ValidatorSandbox 'crlf-baseline'
@@ -782,7 +1278,7 @@ try {
       }
     }
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'baseline accepts CRLF source documents' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
+    Assert-Accepted 'baseline accepts CRLF source documents' $result 'MARKETING_PACK_OK mode=repository files=19 skills=5'
 
     $package = New-ValidatorSandbox 'mixed-eol-duplicates'
     $provenancePath = Join-Path $package 'source-provenance.md'
@@ -1024,7 +1520,7 @@ try {
       $package = New-ValidatorSandbox 'synthetic-fenced-reference-control'
       Append-OverlayText -Package $package -RelativePath $exampleDraftRelative -Text ($codeFence + 'text' + [Environment]::NewLine + 'S999' + [Environment]::NewLine + $codeFence)
       $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-      Assert-Accepted 'synthetic evidence scan ignores fenced reference decoy' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
+      Assert-Accepted 'synthetic evidence scan ignores fenced reference decoy' $result 'MARKETING_PACK_OK mode=repository files=19 skills=5'
 
       $package = New-ValidatorSandbox 'synthetic-forbidden-identity'
       Append-OverlayText -Package $package -RelativePath $exampleInputRelative -Text 'wechat_id: wx_fixture'
@@ -1404,7 +1900,7 @@ try {
     $ordinaryWrapperProse = 'Review **user_approved** in prose: true is not a field assignment. The ' + ([string][char]0x60) + 'external_action' + ([string][char]0x60) + ' name is documentation only. [user_approved](https://example.invalid/a_(b)) and [external_action](https://example.invalid/a_\)) are reference links.'
     Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text $ordinaryWrapperProse
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'overlay safety scan ignores ordinary wrapped-key prose' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
+    Assert-Accepted 'overlay safety scan ignores ordinary wrapped-key prose' $result 'MARKETING_PACK_OK mode=repository files=19 skills=5'
 
     $safeAssignmentControls = @(
       [pscustomobject]@{
@@ -1463,7 +1959,7 @@ try {
       Set-ExpectedOverlayManifest -Package $package
       Append-OverlayText -Package $package -RelativePath $expectedOverlayPaths[0] -Text $fixture.Text
       $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-      Assert-Accepted $fixture.Name $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
+      Assert-Accepted $fixture.Name $result 'MARKETING_PACK_OK mode=repository files=19 skills=5'
     }
 
     $package = New-ValidatorSandbox 'overlay-readme-fence-literal-comment-opener'
@@ -1472,7 +1968,7 @@ try {
     $literalCommentFence = $codeFence + 'text' + [Environment]::NewLine + '<!--' + [Environment]::NewLine + $codeFence
     Insert-AfterOverlayFrontmatter -Package $package -RelativePath $overlayReadmeRelative -Text $literalCommentFence
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'overlay visible text ignores literal comment opener inside fence' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
+    Assert-Accepted 'overlay visible text ignores literal comment opener inside fence' $result 'MARKETING_PACK_OK mode=repository files=19 skills=5'
 
     $package = New-ValidatorSandbox 'overlay-readme-indented-code-literal-comment-opener'
     Set-ExpectedOverlayManifest -Package $package
@@ -1481,7 +1977,7 @@ try {
     $indentedLiteralComment = '## Fixture boundary' + [Environment]::NewLine + '    <!--' + [Environment]::NewLine + '    hidden fixture' + [Environment]::NewLine + '.agents/product-marketing.md authoritative context'
     Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text $indentedLiteralComment
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'overlay visible text ignores literal comment opener inside indented code' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
+    Assert-Accepted 'overlay visible text ignores literal comment opener inside indented code' $result 'MARKETING_PACK_OK mode=repository files=19 skills=5'
 
     $indentedCodeFixtures = @(
       [pscustomobject]@{
@@ -1638,7 +2134,7 @@ try {
     $visibleListContinuation = '- fixture' + [Environment]::NewLine + '    .agents/product-marketing.md authoritative context'
     Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text $visibleListContinuation
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'overlay visible text keeps legal list continuation prose' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
+    Assert-Accepted 'overlay visible text keeps legal list continuation prose' $result 'MARKETING_PACK_OK mode=repository files=19 skills=5'
 
     $package = New-ValidatorSandbox 'overlay-readme-visible-paragraph-continuation'
     Set-ExpectedOverlayManifest -Package $package
@@ -1647,7 +2143,7 @@ try {
     $visibleParagraphContinuation = 'fixture paragraph' + [Environment]::NewLine + '    .agents/product-marketing.md authoritative context'
     Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text $visibleParagraphContinuation
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'overlay visible text keeps paragraph continuation prose' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
+    Assert-Accepted 'overlay visible text keeps paragraph continuation prose' $result 'MARKETING_PACK_OK mode=repository files=19 skills=5'
 
     $blockquoteIndentedCodeFixtures = @(
       [pscustomobject]@{
@@ -1693,7 +2189,7 @@ try {
     Replace-OverlayText -Package $package -RelativePath $loopRelative -OldText 'check_cadence:' -NewText 'removed_cadence:'
     Append-OverlayText -Package $package -RelativePath $loopRelative -Text ('> ' + ([string][char]0x09) + 'check_cadence:')
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'overlay keeps blockquote space-plus-tab prose visible' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
+    Assert-Accepted 'overlay keeps blockquote space-plus-tab prose visible' $result 'MARKETING_PACK_OK mode=repository files=19 skills=5'
 
     $package = New-ValidatorSandbox 'overlay-readme-blockquote-code-outdent'
     Set-ExpectedOverlayManifest -Package $package
@@ -1702,7 +2198,7 @@ try {
     $blockquoteOutdent = '>' + [Environment]::NewLine + '>     hidden fixture' + [Environment]::NewLine + '> .agents/product-marketing.md authoritative context'
     Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text $blockquoteOutdent
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'overlay visible text resumes after blockquote indented code outdent' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
+    Assert-Accepted 'overlay visible text resumes after blockquote indented code outdent' $result 'MARKETING_PACK_OK mode=repository files=19 skills=5'
 
     $package = New-ValidatorSandbox 'overlay-readme-visible-blockquote-prose'
     Set-ExpectedOverlayManifest -Package $package
@@ -1710,7 +2206,7 @@ try {
     Replace-OverlayText -Package $package -RelativePath $overlayReadmeRelative -OldText '.agents/product-marketing.md' -NewText '.agents/context.md'
     Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text '> .agents/product-marketing.md authoritative context'
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'overlay visible text keeps ordinary blockquote prose' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
+    Assert-Accepted 'overlay visible text keeps ordinary blockquote prose' $result 'MARKETING_PACK_OK mode=repository files=19 skills=5'
 
     $package = New-ValidatorSandbox 'overlay-readme-fenced-authority-decoy'
     Set-ExpectedOverlayManifest -Package $package
@@ -1748,7 +2244,7 @@ try {
     $exactCloseControl = $quotedFence + 'text' + [Environment]::NewLine + '> hidden fixture' + [Environment]::NewLine + $quotedFence + [Environment]::NewLine + '.agents/product-marketing.md authoritative context'
     Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text $exactCloseControl
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'overlay exact quote-depth fence close resumes visible outdent' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
+    Assert-Accepted 'overlay exact quote-depth fence close resumes visible outdent' $result 'MARKETING_PACK_OK mode=repository files=19 skills=5'
 
     $package = New-ValidatorSandbox 'overlay-readme-reference-definition-authority-decoy'
     Set-ExpectedOverlayManifest -Package $package
@@ -1796,7 +2292,7 @@ try {
     $multilineReferenceRecovery = '[fixture]:' + [Environment]::NewLine + '  https://example.invalid/path' + [Environment]::NewLine + '  "hidden title"' + [Environment]::NewLine + '.agents/product-marketing.md authoritative context'
     Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text $multilineReferenceRecovery
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'overlay visible text resumes after multiline reference definition' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
+    Assert-Accepted 'overlay visible text resumes after multiline reference definition' $result 'MARKETING_PACK_OK mode=repository files=19 skills=5'
 
     $package = New-ValidatorSandbox 'overlay-readme-inline-link-destination-authority-decoy'
     Set-ExpectedOverlayManifest -Package $package
@@ -1828,7 +2324,7 @@ try {
     Replace-OverlayText -Package $package -RelativePath $overlayReadmeRelative -OldText '.agents/product-marketing.md' -NewText '.agents/context.md'
     Append-OverlayText -Package $package -RelativePath $overlayReadmeRelative -Text ('[.agents/product-marketing.md authoritative context](https://example.invalid/fixture "hidden title")')
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'overlay README accepts authority contract in visible link label' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
+    Assert-Accepted 'overlay README accepts authority contract in visible link label' $result 'MARKETING_PACK_OK mode=repository files=19 skills=5'
 
     $package = New-ValidatorSandbox 'overlay-readme-comment-mirror-decoy'
     Set-ExpectedOverlayManifest -Package $package
@@ -2255,7 +2751,7 @@ try {
     }
     Write-Utf8File $readmePath $readme
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'structured records remain inside nested subsections' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
+    Assert-Accepted 'structured records remain inside nested subsections' $result 'MARKETING_PACK_OK mode=repository files=19 skills=5'
 
     $package = New-ValidatorSandbox 'fenced-heading-text'
     $readmePath = Join-Path (Join-Path $package $extensionRelative) 'README.md'
@@ -2276,7 +2772,7 @@ try {
     ) -join [Environment]::NewLine
     Write-Utf8File $readmePath ($readme + [Environment]::NewLine + $fixture + [Environment]::NewLine)
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'source documents ignore heading text inside fenced code' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
+    Assert-Accepted 'source documents ignore heading text inside fenced code' $result 'MARKETING_PACK_OK mode=repository files=19 skills=5'
 
     $tick = [string][char]0x60
     $backtickFence = $tick + $tick + $tick
@@ -2305,7 +2801,7 @@ try {
     ) -join [Environment]::NewLine
     Write-Utf8File $readmePath ($readme + [Environment]::NewLine + $fixture + [Environment]::NewLine)
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'source documents ignore headings inside list-contained fenced code' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
+    Assert-Accepted 'source documents ignore headings inside list-contained fenced code' $result 'MARKETING_PACK_OK mode=repository files=19 skills=5'
 
     $package = New-ValidatorSandbox 'list-contained-fence-close-recovery'
     $readmePath = Join-Path (Join-Path $package $extensionRelative) 'README.md'
@@ -2422,7 +2918,7 @@ try {
     ) -join [Environment]::NewLine
     Write-Utf8File $readmePath ($readme + [Environment]::NewLine + $fixture + [Environment]::NewLine)
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'ended list does not capture later top-level indented fence' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
+    Assert-Accepted 'ended list does not capture later top-level indented fence' $result 'MARKETING_PACK_OK mode=repository files=19 skills=5'
 
     $package = New-ValidatorSandbox 'top-level-unclosed-fence'
     $readmePath = Join-Path (Join-Path $package $extensionRelative) 'README.md'
@@ -2439,7 +2935,7 @@ try {
     ) -join [Environment]::NewLine
     Write-Utf8File $readmePath ($readme + [Environment]::NewLine + $fixture + [Environment]::NewLine)
     $result = Invoke-Validator (Join-Path $package 'scripts\Test-MarketingPack.ps1') @('-Mode', 'repository')
-    Assert-Accepted 'top-level unclosed fence remains open to EOF' $result 'MARKETING_PACK_OK mode=repository files=17 skills=5'
+    Assert-Accepted 'top-level unclosed fence remains open to EOF' $result 'MARKETING_PACK_OK mode=repository files=19 skills=5'
 
     $package = New-ValidatorSandbox 'extension-junction'
     $extensionPath = Join-Path $package $extensionRelative

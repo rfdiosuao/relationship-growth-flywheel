@@ -7,6 +7,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $extensionRoot = Join-Path $root 'extensions\marketing-skills-growth-pack'
 $manifestPath = Join-Path $extensionRoot 'extension-manifest.json'
+$packageManifestPath = Join-Path $root 'package-manifest.json'
 $rootFullPath = [System.IO.Path]::GetFullPath($root).TrimEnd('\', '/')
 $rootPrefix = $rootFullPath + [System.IO.Path]::DirectorySeparatorChar
 $extensionFullPath = [System.IO.Path]::GetFullPath($extensionRoot).TrimEnd('\', '/')
@@ -36,6 +37,71 @@ $expectedSkills = @(
 $expectedInstallCommand = 'npx skills@1.5.19 add https://github.com/coreyhaines31/marketingskills/tree/67264763cb107d61749f418d081c56e5bcbc0209 --agent codex --copy --yes --skill product-marketing --skill customer-research --skill content-strategy --skill marketing-loops --skill copywriting'
 $expectedInstallBlock = ('$env:DISABLE_TELEMETRY = ''1''' + "`n" + $expectedInstallCommand + "`n" + 'Remove-Item Env:DISABLE_TELEMETRY')
 $installGuideName = (([char]0x5B89) + ([char]0x88C5) + ([char]0x4E0E) + ([char]0x9A8C) + ([char]0x6536) + '.md')
+$contextPromptName = ('"\u5173\u7cfb\u5e93\u8f6c\u8425\u9500\u4e0a\u4e0b\u6587\u63d0\u793a\u8bcd.md"' | ConvertFrom-Json)
+$weeklyPromptName = ('"\u6bcf\u5468\u589e\u957f\u5faa\u73af\u63d0\u793a\u8bcd.md"' | ConvertFrom-Json)
+$copyPromptHeading = ('"\u53ef\u590d\u5236 Prompt"' | ConvertFrom-Json)
+$commonPromptRequirements = @(
+  'privacy_first',
+  '.agents/product-marketing.md',
+  ('"\u552f\u4e00\u6743\u5a01"' | ConvertFrom-Json),
+  'identity_pending: true',
+  ('"\u5c11\u4e8e 5 \u4e2a\u72ec\u7acb\u4fe1\u53f7"' | ConvertFrom-Json),
+  ('"\u672a\u77e5"' | ConvertFrom-Json),
+  'user_approved: false',
+  'external_action: none',
+  ('"\u4e0d\u81ea\u52a8\u53d1\u9001"' | ConvertFrom-Json),
+  ('"\u4e0d\u53d1\u5e03"' | ConvertFrom-Json),
+  ('"\u4e0d\u6295\u653e"' | ConvertFrom-Json),
+  ('"\u505c\u6b62\u5e76\u7b49\u5f85\u672c\u4eba\u786e\u8ba4"' | ConvertFrom-Json)
+)
+$weeklyPromptRequirements = @(
+  'state',
+  'dedupe_key',
+  ('"\u81ea\u68c0"' | ConvertFrom-Json),
+  ('"\u505c\u6b62\u6761\u4ef6"' | ConvertFrom-Json),
+  ('"\u4eba\u5de5\u68c0\u67e5\u70b9"' | ConvertFrom-Json),
+  'Changelog'
+)
+$contextPhases = @(
+  ('"Phase 0 \u2014 \u73af\u5883\u4e0e Skill \u9884\u68c0"' | ConvertFrom-Json),
+  ('"Phase 1 \u2014 \u672c\u4eba\u6388\u6743\u8303\u56f4\u786e\u8ba4"' | ConvertFrom-Json),
+  ('"Phase 2 \u2014 \u8eab\u4efd\u3001\u9690\u79c1\u4e0e\u539f\u53e5\u505c\u6b62\u95e8"' | ConvertFrom-Json),
+  ('"Phase 3 \u2014 \u5df2\u786e\u8ba4\u8131\u654f\u805a\u5408\u8f93\u5165\u6821\u9a8c"' | ConvertFrom-Json),
+  ('"Phase 4 \u2014 \u521b\u5efa\u6216\u66f4\u65b0 .agents/product-marketing.md"' | ConvertFrom-Json),
+  ('"Phase 5 \u2014 \u540c\u6b65 Obsidian \u53ef\u89c1\u6458\u8981\u5e76\u6838\u5bf9\u7248\u672c"' | ConvertFrom-Json),
+  ('"Phase 6 \u2014 customer-research \u4e3b\u9898\u63d0\u70bc"' | ConvertFrom-Json),
+  ('"Phase 7 \u2014 content-strategy \u5185\u5bb9\u673a\u4f1a\u6c60"' | ConvertFrom-Json),
+  ('"Phase 8 \u2014 copywriting \u672c\u5730\u8349\u7a3f"' | ConvertFrom-Json),
+  ('"Phase 9 \u2014 \u6700\u7ec8\u9a8c\u6536\u4e0e\u505c\u6b62"' | ConvertFrom-Json)
+)
+$weeklyManualOnly = ('"\u6bcf\u6b21\u53ea\u8fd0\u884c\u4e00\u8f6e\uff0c\u7531\u672c\u4eba\u4eba\u5de5\u89e6\u53d1\u3002"' | ConvertFrom-Json)
+$weeklyNoScheduler = ('"\u4e0d\u521b\u5efa cron\u3001scheduler\u3001automation \u6216\u540e\u53f0\u4efb\u52a1\u3002"' | ConvertFrom-Json)
+$weeklyNullCounters = ('"\u8bfb\u53d6\u5931\u8d25\u6216\u8303\u56f4\u672a\u77e5\u65f6\u4f7f\u7528 checked=null\u3001acted=null\uff0c\u4e0d\u80fd\u5199\u6210 0\u3002"' | ConvertFrom-Json)
+$weeklyErrorState = ('"\u9519\u8bef\u8fd0\u884c\u4e0d\u63a8\u8fdb last_run\u3001dedupe_key \u6216\u6210\u529f\u8ba1\u6570\u3002"' | ConvertFrom-Json)
+$weeklyBaselineMatch = ('"\u9996\u8f6e last_run \u4e0e dedupe_key \u90fd\u4e3a\u7a7a\u65f6\uff0c\u5148\u5bf9\u73b0\u6709 O001/C001 \u505a baseline match\u3002"' | ConvertFrom-Json)
+$weeklyBaselineNoRepeat = ('"baseline \u4e00\u81f4\u65f6\u53ea\u51c6\u5907\u5f85\u63d0\u4ea4\u7684 key \u4e0e acted=0\uff0c\u4e0d\u91cd\u590d\u751f\u6210 O001/C001\uff1b\u901a\u8fc7 post-write verification \u540e\u624d\u63d0\u4ea4 last_run\u3001dedupe_key \u4e0e Changelog\u3002"' | ConvertFrom-Json)
+$weeklyBaselineMismatch = ('"baseline \u7f3a\u5931\u6216\u4e0d\u4e00\u81f4\u65f6\u53ea\u51c6\u5907\u672c\u5730 baseline-mismatch \u5019\u9009\u62a5\u544a\u8bf4\u660e\uff0c\u4e0d\u5199\u6587\u4ef6\u3001\u4e0d backfill\uff1b\u901a\u8fc7 pre-action self-check \u540e\u624d\u5141\u8bb8\u5728 Step 6 stage/write\u3002"' | ConvertFrom-Json)
+$weeklyBaselineNoStateContract = ('"baseline mismatch \u5019\u9009\u62a5\u544a\u901a\u8fc7 Step 7 \u540e\u5fc5\u987b\u505c\u6b62\uff0c\u4e0d\u8fdb\u5165 Step 8 \u6216 atomic state commit\uff0c\u4e14\u4e0d\u5f97\u66f4\u65b0 last_run\u3001dedupe_key\u3001checked/acted \u6216 Changelog\u3002"' | ConvertFrom-Json)
+$marketingSkillsRepository = 'https://github.com/coreyhaines31/marketingskills'
+$marketingSkillsVersion = 'v2.8.12'
+$marketingSkillsCommit = '67264763cb107d61749f418d081c56e5bcbc0209'
+$contextSkillsContract = 'product-marketing, customer-research, content-strategy, marketing-loops, copywriting'
+$weeklyAllowlistContract = ('"\u672c\u8f6e evidence/control input allowlist \u53ea\u5141\u8bb8\u56db\u7c7b\uff1aloop state 10_\u589e\u957f\u589e\u5f3a/\u589e\u957f\u5faa\u73af.md\u3001authority .agents/product-marketing.md\u3001mirror 10_\u589e\u957f\u589e\u5f3a/\u4ea7\u54c1\u8425\u9500\u4e0a\u4e0b\u6587\u6458\u8981.md\u3001\u672c\u4eba\u9009\u5b9a\u7684\u4e3b\u9898/\u673a\u4f1a\u6587\u4ef6\uff1b\u4e0d\u5f97\u8bfb\u53d6\u5176\u4ed6\u8bc1\u636e\u6216\u63a7\u5236\u8f93\u5165\u3002"' | ConvertFrom-Json)
+$weeklyStateFirstContract = ('"\u7b2c\u4e00\u6b65\u53ea\u8bfb\u53d6 loop state\uff1b\u82e5 state \u4e3a paused \u6216 disabled\uff0c\u7acb\u5373\u505c\u6b62\u4e14\u4e0d\u8bfb\u53d6 authority\u3001mirror \u6216\u4e3b\u9898/\u673a\u4f1a\uff1b\u4ec5 state: draft \u6216\u5176\u4ed6\u660e\u786e\u542f\u7528\u72b6\u6001\u53ef\u7ee7\u7eed\u8bfb\u53d6\u5176\u4f59\u4e09\u7c7b\u3002"' | ConvertFrom-Json)
+$weeklyCandidateOutputContract = ('"\u672c\u8f6e\u5019\u9009 report/artifact/staged draft \u5c5e\u4e8e this-run local outputs\uff0c\u4e0d\u5c5e\u4e8e input allowlist\uff1b\u53ea\u80fd\u5728 Step 6 \u5199\u5165\uff0c\u5e76\u5728 Step 7 \u91cd\u8bfb\u9a8c\u8bc1\u3002"' | ConvertFrom-Json)
+$weeklySchemaContract = ('"\u56db\u7c7b\u8f93\u5165\u6309\u5404\u81ea schema \u6821\u9a8c\uff1aauthority \u68c0\u67e5 Document version/Changelog\uff1bmirror \u53ea\u68c0\u67e5 context_version/synced_at/source_scope/evidence_refs\uff0c\u5e76\u8981\u6c42 user_approved: false\u3001external_action: none\uff1b\u4e3b\u9898/\u673a\u4f1a\u68c0\u67e5 source_scope/source_count/evidence_refs/confidence/confidence_scheme\uff0c\u5e76\u8981\u6c42 identity_pending: false\u3001user_approved: false\u3001external_action: none\uff1bloop \u68c0\u67e5 state/last_run/dedupe_key/checked/acted/Changelog \u53ca\u5176\u65e2\u6709\u5b89\u5168\u5b57\u6bb5\u3002"' | ConvertFrom-Json)
+$weeklyEarlyReadConflictPattern = ('"(?im)^[ \t]*(?:[-+*]|[0-9]+[.])?[ \t]*(?:(?:\u7b2c\u4e00\u6b65[ \t]*(?:\u5148[ \t]*)?|\u5148[ \t]*)(?:\u8bfb\u53d6|read)[ \t]*(?:authority|mirror|.agents/product-marketing[.]md|\u4ea7\u54c1\u8425\u9500\u4e0a\u4e0b\u6587\u6458\u8981|\u4e3b\u9898|\u673a\u4f1a)|(?:\u8bfb\u53d6|read).*(?:authority|mirror|.agents/product-marketing[.]md|\u4ea7\u54c1\u8425\u9500\u4e0a\u4e0b\u6587\u6458\u8981|\u4e3b\u9898|\u673a\u4f1a).*(?:before|\u65e9\u4e8e|\u5148\u4e8e).*(?:loop state|state)|\u5728[ \t]*(?:\u8bfb\u53d6|read)[ \t]*(?:loop state|state)[ \t]*(?:\u4e4b\u524d|\u524d)[ \t]*(?:\u5148[ \t]*)?(?:\u8bfb\u53d6|read)[ \t]*(?:authority|mirror|.agents/product-marketing[.]md|\u4ea7\u54c1\u8425\u9500\u4e0a\u4e0b\u6587\u6458\u8981|\u4e3b\u9898|\u673a\u4f1a))"' | ConvertFrom-Json)
+$weeklyCandidateInputConflictPattern = ('"(?im)^[ \t]*(?:[-+*]|[0-9]+[.])?[ \t]*(?!.*(?:\u4e0d\u5c5e\u4e8e|\u4e0d\u5f97|\u4e0d\u52a0\u5165|\u4e0d\u5e76\u5165|\u4e0d\u7eb3\u5165|not[ \t]|outside)).*(?:\u5019\u9009[ \t]*(?:report|artifact|staged draft|\u62a5\u544a|\u4ea7\u7269|\u8349\u7a3f)|candidate[ \t]*(?:report|artifact|output|draft)|this-run[ \t]+local[ \t]+outputs).*(?:input allowlist|canonical material|evidence/control|\u8bc1\u636e\u8f93\u5165)"' | ConvertFrom-Json)
+$weeklyMirrorSchemaConflictPattern = ('"(?im)^.*mirror(?=(?:(?![\uff1b;]).)*(?:source_count|confidence|identity_pending))(?!(?:(?![\uff1b;]).)*(?:\u4e0d\u8981\u6c42|\u4e0d\u9700\u8981|\u4e0d\u5f97|\u4e0d\u68c0\u67e5|\u4e0d\u6821\u9a8c|does not|not[ \t]))(?:(?![\uff1b;]).)*(?:source_count|confidence|identity_pending)"' | ConvertFrom-Json)
+$weeklyDedupeExclusionContract = ('"dedupe_key \u7684 canonical material \u660e\u786e\u6392\u9664 last_run\u3001checked\u3001acted\u3001Changelog\u3001\u65e7 dedupe_key\u3001\u8fd0\u884c\u65f6\u95f4\u6233\u548c\u5176\u4ed6\u6bcf\u8f6e\u53d8\u5316\u7684\u8fd0\u884c\u72b6\u6001\u3002"' | ConvertFrom-Json)
+$weeklyCalculateContract = ('"calculate\uff1a\u53ea\u8ba1\u7b97 action decision\u3001candidate dedupe_key \u4e0e\u5019\u9009\u5199\u5165\uff0c\u4e0d\u4fee\u6539 artifact\u3001last_run\u3001dedupe_key \u6216 Changelog\u3002"' | ConvertFrom-Json)
+$weeklyPreCheckContract = ('"pre-action self-check\uff1a\u5728\u4efb\u4f55 artifact \u5199\u5165\u524d\u5b8c\u6210\u4fe1\u53f7\u3001\u8303\u56f4\u3001\u6837\u672c\u3001\u7248\u672c\u3001\u9690\u79c1\u4e0e dedupe \u81ea\u68c0\u3002"' | ConvertFrom-Json)
+$weeklyStageContract = ('"stage/write artifact\uff1a\u53ea\u5199\u5165\u53ef\u56de\u6eda\u7684\u672c\u5730\u5019\u9009 artifact\uff0c\u4e0d\u66f4\u65b0 loop state\u3002"' | ConvertFrom-Json)
+$weeklyPostVerifyContract = ('"post-write verification\uff1a\u9a8c\u8bc1\u5019\u9009 artifact \u7684 schema\u3001\u5f15\u7528\u3001\u7248\u672c\u3001\u4e8b\u5b9e/\u5047\u8bbe\u4e0e\u5b89\u5168\u5b57\u6bb5\u3002"' | ConvertFrom-Json)
+$weeklyAtomicCommitContract = ('"atomic state commit\uff1a\u4ec5\u5728 post-write verification \u5168\u90e8\u901a\u8fc7\u540e\uff0c\u6700\u540e\u4e00\u6b21\u63d0\u4ea4 last_run\u3001dedupe_key\u3001checked/acted \u4e0e\u6700\u591a\u4e00\u6761 Changelog\u3002"' | ConvertFrom-Json)
+$weeklyFailurePreservesContract = ('"\u4efb\u4e00\u6b65\u5931\u8d25\u90fd\u4e22\u5f03\u6216\u56de\u6eda\u5019\u9009\u5199\u5165\uff0c\u4fdd\u6301\u65e7 last_run\u3001\u65e7 dedupe_key\u3001\u65e7\u8ba1\u6570\u4e0e\u539f Changelog\uff0c\u4e0d\u8ffd\u52a0\u6210\u529f\u65e5\u5fd7\u3002"' | ConvertFrom-Json)
+$actualFieldContract = ('"source_count\u3001evidence_refs \u4e0e confidence \u5fc5\u987b\u5199\u5165\u672c\u8f6e\u771f\u5b9e\u503c\uff1b\u53ea\u6709\u786e\u5b9e\u672a\u77e5\u65f6 source_count \u624d\u4e3a null\uff0c\u4e0d\u5f97\u7528\u7a7a\u503c\u8986\u76d6\u5df2\u9a8c\u8bc1\u8bc1\u636e\u3002"' | ConvertFrom-Json)
+$schedulerEnablePattern = '(?m)^[' + ([string][char]0x20) + ([string][char]0x09) + ']*(?:[-+*][' + ([string][char]0x20) + ([string][char]0x09) + ']+)?(?:' + ('"\u521b\u5efa"' | ConvertFrom-Json) + '|' + ('"\u542f\u7528"' | ConvertFrom-Json) + '|' + ('"\u5b89\u6392"' | ConvertFrom-Json) + ').*(?:cron|scheduler|automation|' + ('"\u540e\u53f0\u4efb\u52a1"' | ConvertFrom-Json) + ')'
 $corePromptName = ('Codex' + ([char]0x4E00) + ([char]0x952E) + ([char]0x5EFA) + ([char]0x5E93) + ([char]0x603B) + ([char]0x63D0) + ([char]0x793A) + ([char]0x8BCD) + '.md')
 $enhancementDirectoryName = ('10_' + ([char]0x589E) + ([char]0x957F) + ([char]0x589E) + ([char]0x5F3A))
 $productSummaryName = (([char]0x4EA7) + ([char]0x54C1) + ([char]0x8425) + ([char]0x9500) + ([char]0x4E0A) + ([char]0x4E0B) + ([char]0x6587) + ([char]0x6458) + ([char]0x8981) + '.md')
@@ -58,6 +124,11 @@ $expectedOverlayPaths = @(
   ($overlayPrefix + '/' + $contentOpportunitiesName),
   ($overlayPrefix + '/' + $growthLoopName),
   ($overlayPrefix + '/' + $contentDraftsName + '/README.md')
+)
+$expectedDocPaths = @('README.md', $installGuideName, $contextPromptName, $weeklyPromptName)
+$expectedPackagePromptPaths = @(
+  ('extensions/marketing-skills-growth-pack/' + $contextPromptName),
+  ('extensions/marketing-skills-growth-pack/' + $weeklyPromptName)
 )
 $overlayRoot = Join-Path $extensionRoot ($overlayPrefix.Replace('/', '\'))
 $overlayFullPath = [System.IO.Path]::GetFullPath($overlayRoot).TrimEnd('\', '/')
@@ -234,6 +305,272 @@ function Read-Utf8Document {
   catch {
     Add-Issue "Cannot read required document: $Label"
     return $null
+  }
+}
+
+function Remove-PromptHtmlComments {
+  param([string]$Content)
+
+  if ($null -eq $Content) {
+    return $null
+  }
+  return [regex]::Replace($Content, '<!--[\s\S]*?(?:-->|\z)', '')
+}
+
+function Test-PromptAssignmentUnsafe {
+  param(
+    [string]$Content,
+    [string]$Name,
+    [string]$Expected
+  )
+
+  $pattern = '(?m)^[ \t]*(?:[-+*][ \t]+)?' + [regex]::Escape($Name) + ':[ \t]*(?<value>[^\r\n]*)$'
+  foreach ($match in [regex]::Matches($Content, $pattern)) {
+    if ($match.Groups['value'].Value.Trim() -cne $Expected) {
+      return $true
+    }
+  }
+  return $false
+}
+
+function Get-CopyablePromptBody {
+  param(
+    [string]$Path,
+    [string]$Label
+  )
+
+  $content = Read-Utf8Document -Path $Path -Label $Label
+  if ($null -eq $content) {
+    return $null
+  }
+
+  $headingPattern = '(?m)^##[ \t]+' + [regex]::Escape($copyPromptHeading) + '[ \t]*$'
+  $headingMatches = [regex]::Matches($content, $headingPattern)
+  if ($headingMatches.Count -ne 1) {
+    Add-Issue "Prompt copy block missing or invalid: $Label"
+    return $null
+  }
+
+  $sectionStart = $headingMatches[0].Index + $headingMatches[0].Length
+  $sectionEnd = $content.Length
+  $nextHeading = [regex]::Match($content.Substring($sectionStart), '(?m)^#{1,2}[ \t]+')
+  if ($nextHeading.Success) {
+    $sectionEnd = $sectionStart + $nextHeading.Index
+  }
+  $section = $content.Substring($sectionStart, $sectionEnd - $sectionStart)
+  $blockPattern = '\A[ \t\n]*\x60{3}text[ \t]*\n(?<body>[\s\S]*?)\n\x60{3}[ \t]*(?:\n[ \t]*)*\z'
+  $blockMatch = [regex]::Match($section, $blockPattern)
+  if (-not $blockMatch.Success) {
+    Add-Issue "Prompt copy block missing or invalid: $Label"
+    return $null
+  }
+
+  return (Remove-PromptHtmlComments -Content $blockMatch.Groups['body'].Value)
+}
+
+function Test-PromptRequiredPhrases {
+  param(
+    [string]$Body,
+    [string]$Label,
+    [object[]]$Required
+  )
+
+  if ($null -eq $Body) {
+    return
+  }
+
+  foreach ($phrase in @($Required)) {
+    if ($Body.IndexOf([string]$phrase, [System.StringComparison]::Ordinal) -lt 0) {
+      Add-Issue "$Label prompt missing required phrase: $phrase"
+    }
+  }
+
+  if (Test-PromptAssignmentUnsafe -Content $Body -Name 'user_approved' -Expected 'false') {
+    Add-Issue "$Label prompt contains unsafe user_approved value"
+  }
+  if (Test-PromptAssignmentUnsafe -Content $Body -Name 'external_action' -Expected 'none') {
+    Add-Issue "$Label prompt contains unsafe external_action value"
+  }
+}
+
+function Test-MarketingPromptDocuments {
+  $contextPath = Join-Path $extensionRoot $contextPromptName
+  $weeklyPath = Join-Path $extensionRoot $weeklyPromptName
+  $contextBody = Get-CopyablePromptBody -Path $contextPath -Label 'context prompt'
+  $weeklyBody = Get-CopyablePromptBody -Path $weeklyPath -Label 'weekly prompt'
+
+  Test-PromptRequiredPhrases -Body $contextBody -Label 'Context' -Required $commonPromptRequirements
+  Test-PromptRequiredPhrases -Body $weeklyBody -Label 'Weekly' -Required (@($commonPromptRequirements) + @($weeklyPromptRequirements))
+
+  $actualOutputRequirements = @(
+    'source_scope: ACTUAL_CONFIRMED_SCOPE',
+    'source_count: ACTUAL_COUNT_OR_NULL',
+    'evidence_refs: ACTUAL_RESOLVABLE_REFS_OR_EMPTY',
+    'confidence: ACTUAL_MARKETING_V1_LEVEL',
+    'confidence_scheme: marketing-v1',
+    'identity_pending: false'
+  )
+  foreach ($outputSpec in @(
+      [pscustomobject]@{ Label = 'Context'; Body = $contextBody },
+      [pscustomobject]@{ Label = 'Weekly'; Body = $weeklyBody }
+    )) {
+    if ($null -eq $outputSpec.Body) {
+      continue
+    }
+    $outputBoundaryMatches = $outputSpec.Body.IndexOf($actualFieldContract, [System.StringComparison]::Ordinal) -ge 0
+    foreach ($requirement in $actualOutputRequirements) {
+      if ($outputSpec.Body.IndexOf($requirement, [System.StringComparison]::Ordinal) -lt 0) {
+        $outputBoundaryMatches = $false
+        break
+      }
+    }
+    if (-not $outputBoundaryMatches) {
+      Add-Issue "$($outputSpec.Label) output value boundary mismatch"
+    }
+  }
+
+  if ($null -ne $contextBody) {
+    $pinRequirements = @(
+      ('Marketing Skills source: ' + $marketingSkillsRepository),
+      ('Marketing Skills version: ' + $marketingSkillsVersion),
+      ('Marketing Skills commit: ' + $marketingSkillsCommit),
+      ('Required Skills: ' + $contextSkillsContract)
+    )
+    foreach ($pinRequirement in $pinRequirements) {
+      if ($contextBody.IndexOf($pinRequirement, [System.StringComparison]::Ordinal) -lt 0) {
+        Add-Issue 'Context prompt pin boundary mismatch'
+        break
+      }
+    }
+
+    $phaseLines = @($contextBody.Split([char]0x0A) | Where-Object { ([string]$_).StartsWith('Phase ', [System.StringComparison]::Ordinal) })
+    $phaseOrderMatches = $phaseLines.Count -eq $contextPhases.Count
+    if ($phaseOrderMatches) {
+      for ($index = 0; $index -lt $contextPhases.Count; $index++) {
+        if ([string]$phaseLines[$index] -cne [string]$contextPhases[$index]) {
+          $phaseOrderMatches = $false
+          break
+        }
+      }
+    }
+    if (-not $phaseOrderMatches) {
+      Add-Issue 'Context prompt phase order mismatch'
+    }
+  }
+
+  if ($null -ne $weeklyBody) {
+    if ($weeklyBody.IndexOf($weeklyAllowlistContract, [System.StringComparison]::Ordinal) -lt 0) {
+      Add-Issue 'Weekly prompt allowlist boundary mismatch'
+    }
+    if ($weeklyBody.IndexOf($weeklyStateFirstContract, [System.StringComparison]::Ordinal) -lt 0) {
+      Add-Issue 'Weekly prompt state-first boundary mismatch'
+    }
+    if ([regex]::IsMatch($weeklyBody, $weeklyEarlyReadConflictPattern)) {
+      Add-Issue 'Weekly prompt state-first conflict'
+    }
+    if ($weeklyBody.IndexOf($weeklyCandidateOutputContract, [System.StringComparison]::Ordinal) -lt 0) {
+      Add-Issue 'Weekly prompt candidate output boundary mismatch'
+    }
+    if ([regex]::IsMatch($weeklyBody, $weeklyCandidateInputConflictPattern)) {
+      Add-Issue 'Weekly prompt candidate output conflict'
+    }
+    if ($weeklyBody.IndexOf($weeklySchemaContract, [System.StringComparison]::Ordinal) -lt 0) {
+      Add-Issue 'Weekly prompt input schema boundary mismatch'
+    }
+    if ([regex]::IsMatch($weeklyBody, $weeklyMirrorSchemaConflictPattern)) {
+      Add-Issue 'Weekly prompt input schema conflict'
+    }
+    if ($weeklyBody.IndexOf($weeklyDedupeExclusionContract, [System.StringComparison]::Ordinal) -lt 0) {
+      Add-Issue 'Weekly prompt dedupe stability boundary mismatch'
+    }
+
+    $transactionRequirements = @(
+      $weeklyCalculateContract,
+      $weeklyPreCheckContract,
+      $weeklyStageContract,
+      $weeklyPostVerifyContract,
+      $weeklyAtomicCommitContract
+    )
+    $previousTransactionIndex = -1
+    $transactionOrderMatches = $true
+    foreach ($transactionRequirement in $transactionRequirements) {
+      $transactionIndex = $weeklyBody.IndexOf($transactionRequirement, [System.StringComparison]::Ordinal)
+      if ($transactionIndex -lt 0 -or $transactionIndex -le $previousTransactionIndex) {
+        $transactionOrderMatches = $false
+        break
+      }
+      $previousTransactionIndex = $transactionIndex
+    }
+    if (-not $transactionOrderMatches) {
+      Add-Issue 'Weekly prompt transaction order mismatch'
+    }
+    if ($weeklyBody.IndexOf($weeklyFailurePreservesContract, [System.StringComparison]::Ordinal) -lt 0) {
+      Add-Issue 'Weekly prompt failure rollback boundary mismatch'
+    }
+
+    if ($weeklyBody.IndexOf($weeklyManualOnly, [System.StringComparison]::Ordinal) -lt 0 -or
+        $weeklyBody.IndexOf($weeklyNoScheduler, [System.StringComparison]::Ordinal) -lt 0 -or
+        $weeklyBody.IndexOf('check_cadence: weekly_manual', [System.StringComparison]::Ordinal) -lt 0 -or
+        [regex]::IsMatch($weeklyBody, $schedulerEnablePattern)) {
+      Add-Issue 'Weekly prompt scheduling boundary mismatch'
+    }
+    if ($weeklyBody.IndexOf($weeklyNullCounters, [System.StringComparison]::Ordinal) -lt 0) {
+      Add-Issue 'Weekly prompt failure counter boundary mismatch'
+    }
+    if ($weeklyBody.IndexOf($weeklyErrorState, [System.StringComparison]::Ordinal) -lt 0) {
+      Add-Issue 'Weekly prompt error state boundary mismatch'
+    }
+    foreach ($baselineRequirement in @($weeklyBaselineMatch, $weeklyBaselineNoRepeat, $weeklyBaselineMismatch)) {
+      if ($weeklyBody.IndexOf($baselineRequirement, [System.StringComparison]::Ordinal) -lt 0) {
+        Add-Issue 'Weekly prompt baseline boundary mismatch'
+        break
+      }
+    }
+    if ($weeklyBody.IndexOf($weeklyBaselineNoStateContract, [System.StringComparison]::Ordinal) -lt 0) {
+      Add-Issue 'Weekly prompt baseline state boundary mismatch'
+    }
+  }
+}
+
+function Test-PackagePromptManifest {
+  if (-not (Test-Path -LiteralPath $packageManifestPath -PathType Leaf)) {
+    Add-Issue 'Package manifest is missing'
+    return
+  }
+
+  try {
+    $packageManifest = Get-Content -Raw -Encoding UTF8 -LiteralPath $packageManifestPath | ConvertFrom-Json
+  }
+  catch {
+    Add-Issue 'Package manifest JSON is invalid'
+    return
+  }
+
+  foreach ($phase in @('marketing', 'final')) {
+    $property = $packageManifest.PSObject.Properties[$phase]
+    if ($null -eq $property -or $null -eq $property.Value) {
+      Add-Issue "Package manifest phase is missing: $phase"
+      continue
+    }
+    $entries = @($property.Value)
+    foreach ($promptPath in $expectedPackagePromptPaths) {
+      $matches = @($entries | Where-Object { $_ -is [string] -and [string]$_ -ceq $promptPath })
+      if ($matches.Count -eq 0) {
+        Add-Issue "Package manifest missing prompt in ${phase}: $promptPath"
+      } elseif ($matches.Count -gt 1) {
+        Add-Issue "Package manifest duplicates prompt in ${phase}: $promptPath"
+      }
+    }
+  }
+
+  $skeletonProperty = $packageManifest.PSObject.Properties['skeleton']
+  if ($null -ne $skeletonProperty -and $null -ne $skeletonProperty.Value) {
+    $skeletonEntries = @($skeletonProperty.Value)
+    foreach ($promptPath in $expectedPackagePromptPaths) {
+      if ($skeletonEntries -ccontains $promptPath) {
+        Add-Issue "Package manifest skeleton must exclude prompt: $promptPath"
+      }
+    }
   }
 }
 
@@ -2371,6 +2708,7 @@ if ($null -ne $manifest) {
   $files = Get-ManifestObject -Object $manifest -Name 'files' -Context 'manifest'
   $seenPaths = @{}
   $manifestLeafPaths = @()
+  $manifestDocEntries = @()
   $manifestOverlayEntries = @()
   $manifestExampleEntries = @()
 
@@ -2393,6 +2731,9 @@ if ($null -ne $manifest) {
       }
     }
 
+    if ($groupName -ceq 'docs') {
+      $manifestDocEntries = @($entries)
+    }
     if ($groupName -ceq 'overlay') {
       $manifestOverlayEntries = @($entries)
     }
@@ -2475,6 +2816,7 @@ if ($null -ne $manifest) {
     }
   }
 
+  Test-ExactStringArrayContract -Actual $manifestDocEntries -Expected $expectedDocPaths -Message 'Manifest docs paths do not match required prompt documents'
   Test-ExactStringArrayContract -Actual $manifestOverlayEntries -Expected $expectedOverlayPaths -Message 'Manifest overlay paths do not match required copy-only overlay'
   Test-ExactStringArrayContract -Actual $manifestExampleEntries -Expected $expectedExamplePaths -Message 'Manifest example paths do not match required synthetic example'
 
@@ -2506,6 +2848,11 @@ if ($null -ne $manifest) {
     }
   }
 }
+
+if ($extensionPathSafe) {
+  Test-MarketingPromptDocuments
+}
+Test-PackagePromptManifest
 
 if ($extensionPathSafe) {
   $ownedContextRelative = $overlayPrefix + '/.agents/product-marketing.md'

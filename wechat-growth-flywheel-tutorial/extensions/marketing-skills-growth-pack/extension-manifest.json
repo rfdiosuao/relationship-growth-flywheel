@@ -35,7 +35,9 @@
   "files": {
     "docs": [
       "README.md",
-      "安装与验收.md"
+      "安装与验收.md",
+      "关系库转营销上下文提示词.md",
+      "每周增长循环提示词.md"
     ],
     "overlay": [
       "vault-overlay/10_增长增强/README.md",
