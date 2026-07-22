@@ -3,122 +3,134 @@ import {
   ArrowDown,
   ArrowRight,
   ArrowUpRight,
+  BookOpenText,
   ChartLineUp,
   ChatCircleDots,
   Check,
   Circle,
-  CircleNotch,
+  GithubLogo,
   GitBranch,
   List,
   LockKey,
-  MegaphoneSimple,
   Notebook,
-  PaperPlaneTilt,
-  Path,
+  ShieldCheck,
   Sparkle,
   Target,
   UsersThree,
   X,
 } from "@phosphor-icons/react";
 
+const REPO_URL = "https://github.com/rfdiosuao/relationship-growth-flywheel";
+const TUTORIAL_URL = `${REPO_URL}/blob/main/wechat-growth-flywheel-tutorial/%E5%BE%AE%E4%BF%A1%E5%A2%9E%E9%95%BF%E9%A3%9E%E8%BD%AE%E4%BF%9D%E5%A7%86%E7%BA%A7%E6%95%99%E7%A8%8B.md`;
+const STARTER_URL = `${REPO_URL}/tree/main/wechat-growth-flywheel-tutorial/starter-vault/%E5%BE%AE%E4%BF%A1%E5%A2%9E%E9%95%BF%E9%A3%9E%E8%BD%AE`;
+const EXAMPLE_URL = `${REPO_URL}/tree/main/wechat-growth-flywheel-tutorial/example-vault/%E5%BE%AE%E4%BF%A1%E5%A2%9E%E9%95%BF%E9%A3%9E%E8%BD%AE%E7%A4%BA%E4%BE%8B`;
+
 const signals = [
-  { className: "signal--content", icon: Notebook, title: "内容引擎", note: "持续生产与分发" },
-  { className: "signal--private", icon: UsersThree, title: "私域承接", note: "把流量变成关系" },
-  { className: "signal--follow", icon: ChatCircleDots, title: "自动跟进", note: "让每次触达有下文" },
-  { className: "signal--data", icon: ChartLineUp, title: "数据复盘", note: "让增长有迹可循" },
+  { className: "signal--content", icon: UsersThree, title: "人物校准", note: "稳定 ID 与证据摘要" },
+  { className: "signal--private", icon: ChatCircleDots, title: "需求与供给", note: "区分确认、待确认与未知" },
+  { className: "signal--follow", icon: Target, title: "机会匹配", note: "保留风险与验证条件" },
+  { className: "signal--data", icon: ChartLineUp, title: "行动复盘", note: "所有外部动作先批准" },
 ];
 
 const stages = [
   {
     id: "01",
-    name: "内容",
-    kicker: "先制造值得被转发的理由",
-    copy: "围绕真实问题建立选题池、内容模板与发布节奏，让内容不再是一次性消耗。",
-    points: ["选题与内容资产化", "多平台分发节奏", "从阅读到加微的路径"],
-    icon: Notebook,
+    name: "输入",
+    kicker: "只读取本人有权处理的关系信号",
+    copy: "通过本地只读桥接获取必要范围内的聊天信号，不公开原始会话，也不把未经授权的数据带出本机。",
+    points: ["最小必要范围", "本地只读输入", "失败状态如实保留"],
+    icon: ChatCircleDots,
   },
   {
     id: "02",
-    name: "引流",
-    kicker: "让兴趣自然流向微信",
-    copy: "给不同内容匹配清晰的加微理由、入口与欢迎承诺，减少用户从心动到行动的损耗。",
-    points: ["多触点引流设计", "渠道与来源识别", "欢迎语即时兑现"],
-    icon: MegaphoneSimple,
+    name: "校准",
+    kicker: "把事实、转发、推测和未知分开",
+    copy: "先处理身份歧义、来源归属和证据强度，再锁定人物 ID。证据不足时明确标记待确认，而不是补全想象。",
+    points: ["稳定人物 ID", "证据范围记录", "置信度与未知项"],
+    icon: ShieldCheck,
   },
   {
     id: "03",
-    name: "承接",
-    kicker: "把陌生流量变成可理解的人",
-    copy: "用标签、分层与轻量互动识别意图，让每位新好友都进入适合自己的沟通路径。",
-    points: ["用户标签与分层", "朋友圈内容编排", "关键行为信号记录"],
-    icon: UsersThree,
+    name: "结构化",
+    kicker: "在 Obsidian 中形成可链接的关系知识库",
+    copy: "把已校准信号整理成人物、需求、供给、机会和跟进记录，让每个判断都能回到来源与上下文。",
+    points: ["人物与关系卡片", "需求与供给分库", "双向链接与证据摘要"],
+    icon: Notebook,
   },
   {
     id: "04",
-    name: "转化",
-    kicker: "在正确的时点推进下一步",
-    copy: "把案例、信任、产品说明和跟进动作编成可重复的节奏，让成交来自理解而非催促。",
-    points: ["信任内容序列", "意向跟进 SOP", "咨询与成交复盘"],
+    name: "行动",
+    kicker: "只生成等待本人确认的下一步",
+    copy: "机会匹配会同时记录互补关系、验证条件和风险。任何联系、介绍、报价或撮合都默认停止在草稿阶段。",
+    points: ["机会卡与风险检查", "user_approved: false", "external_action: none"],
     icon: Target,
   },
   {
     id: "05",
-    name: "复购",
-    kicker: "让一次成交成为下一轮起点",
-    copy: "通过交付反馈、周期触达与口碑推荐持续积累关系价值，让老客户重新带来新增长。",
-    points: ["交付反馈回流", "复购与唤醒节奏", "口碑与转介绍机制"],
+    name: "复盘",
+    kicker: "用验证结果推动下一轮关系判断",
+    copy: "每周检查新增信号、验证结果、失败原因与后续动作。真实失败不会被改写成零结果，未完成项继续保留。",
+    points: ["本周行动收敛", "失败原因记录", "可验收的周复盘"],
     icon: GitBranch,
   },
 ];
 
-const audiences = [
+const outputs = [
   {
     number: "01",
-    title: "知识型创作者",
-    copy: "把内容影响力沉淀为微信关系资产，建立从公开表达到账户营收的稳定路径。",
+    title: "飞轮总控",
+    copy: "汇总已验证人物、供需、机会、安全门和本周入口，一页掌握当前关系资产。",
+    href: `${REPO_URL}/blob/main/wechat-growth-flywheel-tutorial/screenshots/00-%E6%9C%80%E7%BB%88%E6%80%BB%E6%8E%A7.png`,
   },
   {
     number: "02",
-    title: "专业服务团队",
-    copy: "把顾问经验变成内容与跟进 SOP，缩短客户建立信任和做出决策的时间。",
+    title: "结构化关系库",
+    copy: "人物、需求、供给和机会各自成库，并通过稳定 ID、证据摘要和双向链接保持可追溯。",
+    href: EXAMPLE_URL,
   },
   {
     number: "03",
-    title: "本地与社群生意",
-    copy: "连接到店、社群、朋友圈和复购触达，让每次成交都积累下一次增长机会。",
+    title: "模板与验收脚本",
+    copy: "从空白 Vault、总提示词到隐私检查和包完整性测试，仓库提供可复制的完整起点。",
+    href: STARTER_URL,
   },
 ];
 
 const faqs = [
   {
-    q: "微信增长飞轮是一套软件，还是一项服务？",
-    a: "它首先是一套增长方法与落地系统。我们会从现状诊断开始，帮你梳理内容、引流、承接、转化和复购，并把关键动作整理成团队可持续执行的流程。",
+    q: "关系增长飞轮是什么？",
+    a: "它是一套开源、本地优先的关系知识库工作流。它把聊天中的人物、需求、供给、机会和行动整理进 Obsidian，并保留证据范围、置信度与验证状态。",
   },
   {
-    q: "还没有大量粉丝，适合现在开始吗？",
-    a: "适合。飞轮强调的是每一次触达是否能被承接和积累，而不是先追求巨大流量。越早建立闭环，后续的每一份内容投入越不容易浪费。",
+    q: "它会自动联系、群发或撮合吗？",
+    a: "不会。所有外部联系默认停在草稿与待批准阶段。仓库明确要求 user_approved: false 与 external_action: none，沉默不等于授权。",
   },
   {
-    q: "会不会需要更换现有工具？",
-    a: "通常不需要。我们优先基于你已经在用的公众号、视频号、企业微信或个人微信梳理流程，只在确实能减少重复劳动时引入新工具。",
+    q: "真实聊天和联系人会上传到 GitHub 吗？",
+    a: "不会。公开仓库只包含教程、空白模板、虚构示例和验收脚本。真实联系人、聊天原文、账号信息、密钥和本地路径都不应进入公开仓库。",
+  },
+  {
+    q: "如何开始使用？",
+    a: "先阅读完整教程和安装验收清单，再浏览完全虚构的示例 Vault。完成环境、只读输入、Vault 路径与隐私扫描验收后，复制空白模板并从 10 人最小版开始。",
   },
 ];
 
 function Logo() {
   return (
-    <a className="brand" href="#top" aria-label="WEFLOW 微信增长飞轮首页">
-      <span className="brand__latin">WE<span>FLOW</span></span>
-      <span className="brand__cn">微信增长飞轮</span>
+    <a className="brand" href="#top" aria-label="关系增长飞轮首页">
+      <img className="brand__mark" src="./assets/relationship-growth-flywheel-logo.png" width="32" height="32" alt="" />
+      <span className="brand__latin">RG<span>FLOW</span></span>
+      <span className="brand__cn">关系增长飞轮</span>
     </a>
   );
 }
 
 function Header({ menuOpen, setMenuOpen }) {
   const nav = [
-    ["方法", "#方法"],
-    ["运行流程", "#流程"],
-    ["适用场景", "#场景"],
-    ["常见问题", "#问题"],
+    ["项目是什么", "#about"],
+    ["工作流", "#workflow"],
+    ["你会得到", "#outputs"],
+    ["常见问题", "#faq"],
   ];
 
   return (
@@ -127,7 +139,9 @@ function Header({ menuOpen, setMenuOpen }) {
       <nav className="desktop-nav" aria-label="主导航">
         {nav.map(([label, href]) => <a href={href} key={href}>{label}</a>)}
       </nav>
-      <a className="header-cta" href="#诊断">预约诊断 <ArrowUpRight weight="bold" /></a>
+      <a className="header-cta" href={REPO_URL} target="_blank" rel="noreferrer">
+        <GithubLogo weight="fill" /> 查看 GitHub <ArrowUpRight weight="bold" />
+      </a>
       <button
         className="menu-toggle"
         type="button"
@@ -142,7 +156,7 @@ function Header({ menuOpen, setMenuOpen }) {
           {nav.map(([label, href]) => (
             <a href={href} key={href} onClick={() => setMenuOpen(false)}>{label}</a>
           ))}
-          <a href="#诊断" onClick={() => setMenuOpen(false)}>预约增长诊断</a>
+          <a href={REPO_URL} target="_blank" rel="noreferrer" onClick={() => setMenuOpen(false)}>在 GitHub 查看项目</a>
         </nav>
       )}
     </header>
@@ -164,17 +178,17 @@ function HeroSignal({ signal }) {
 
 function Hero() {
   const orbitLabels = [
-    ["orbit-label--content", "内容"],
-    ["orbit-label--traffic", "引流"],
-    ["orbit-label--nurture", "承接"],
-    ["orbit-label--convert", "转化"],
-    ["orbit-label--repeat", "复购"],
+    ["orbit-label--content", "输入"],
+    ["orbit-label--traffic", "校准"],
+    ["orbit-label--nurture", "结构化"],
+    ["orbit-label--convert", "行动"],
+    ["orbit-label--repeat", "复盘"],
   ];
 
   return (
     <section className="hero" id="top">
       <div className="hero-orbit" aria-hidden="true">
-        <img src="./assets/flywheel-orbit.png" alt="" />
+        <img src="./assets/flywheel-orbit.png" alt="" width="1254" height="1254" fetchPriority="high" />
       </div>
       <div className="orbit-labels" aria-hidden="true">
         {orbitLabels.map(([className, label]) => (
@@ -183,45 +197,49 @@ function Hero() {
       </div>
       {signals.map((signal) => <HeroSignal signal={signal} key={signal.title} />)}
       <div className="hero__content">
-        <h1>让每一次内容，<br />都推动下一次增长</h1>
-        <p className="eyebrow"><span /> 增长系统 · 现在开始运转</p>
-        <p className="hero__summary">把内容、引流、承接、转化和复购，<br className="desktop-break" />连成一套会自我加速的微信增长系统。</p>
+        <p className="eyebrow"><span /> OPEN SOURCE · LOCAL FIRST · HUMAN APPROVAL</p>
+        <h1>把聊天里的关系信号，<br />变成可验证的下一步。</h1>
+        <p className="hero__summary">关系增长飞轮是一套开源、本地优先的关系知识库工作流。<br className="desktop-break" />把人物、需求、供给、机会与行动整理进 Obsidian，并让每个判断回到证据。</p>
         <div className="hero__actions">
-          <a className="button button--primary" href="#方法">查看增长蓝图 <ArrowRight weight="bold" /></a>
-          <a className="button button--secondary" href="#诊断">预约增长诊断</a>
+          <a className="button button--primary" href={REPO_URL} target="_blank" rel="noreferrer">
+            <GithubLogo weight="fill" /> 在 GitHub 查看项目 <ArrowUpRight weight="bold" />
+          </a>
+          <a className="button button--secondary" href={TUTORIAL_URL} target="_blank" rel="noreferrer">
+            阅读完整教程 <ArrowRight weight="bold" />
+          </a>
         </div>
-        <div className="hero__proof" aria-label="核心价值">
-          <span><Check weight="bold" /> 打通全链路</span>
-          <span><Check weight="bold" /> 沉淀私域资产</span>
-          <span><Check weight="bold" /> 数据驱动增长</span>
+        <div className="hero__proof" aria-label="项目原则">
+          <span><Check weight="bold" /> 本地优先</span>
+          <span><Check weight="bold" /> 证据可追溯</span>
+          <span><Check weight="bold" /> 外部动作需人工批准</span>
         </div>
       </div>
-      <div className="hero-trust" aria-label="增长飞轮能力概览">
-        <div><Path weight="duotone" /><span><strong>5 个增长环节</strong><small>从内容到复购完整闭环</small></span></div>
-        <div><UsersThree weight="duotone" /><span><strong>关系持续沉淀</strong><small>每次触达都留下资产</small></span></div>
-        <div><ChartLineUp weight="duotone" /><span><strong>全链路可复盘</strong><small>找到最值得推动的一环</small></span></div>
-        <div><LockKey weight="duotone" /><span><strong>适配微信生态</strong><small>基于现有工具轻量落地</small></span></div>
+      <div className="hero-trust" aria-label="项目资源概览">
+        <div><GithubLogo weight="duotone" /><span><strong>MIT 开源仓库</strong><small>教程、模板与脚本公开可审计</small></span></div>
+        <div><BookOpenText weight="duotone" /><span><strong>完整保姆级教程</strong><small>从安装验收到每周复盘</small></span></div>
+        <div><UsersThree weight="duotone" /><span><strong>虚构示例 Vault</strong><small>无真实联系人，可安全浏览</small></span></div>
+        <div><LockKey weight="duotone" /><span><strong>明确安全停止门</strong><small>权限与证据不足即暂停</small></span></div>
       </div>
-      <a className="scroll-cue" href="#方法">向下探索 <ArrowDown /></a>
+      <a className="scroll-cue" href="#about">了解项目 <ArrowDown /></a>
     </section>
   );
 }
 
 function Method() {
   return (
-    <section className="section method" id="方法">
+    <section className="section method" id="about">
       <div className="section-heading">
-        <p className="section-kicker">WHY FLYWHEEL</p>
-        <h2>不是做更多动作，<br />而是让每个动作接上下一环。</h2>
+        <p className="section-kicker">WHAT IT IS</p>
+        <h2>不是自动销售工具，<br />而是一套关系证据工作流。</h2>
       </div>
       <div className="method-copy">
-        <p>大多数增长卡住，不是因为没有流量，而是内容发完就结束、好友加完没人接、成交之后没有复购。</p>
-        <p>增长飞轮把散落的动作重新接起来，让前一步产生的数据、信任和关系，成为下一步的燃料。</p>
+        <p>关系增长飞轮解决的是“重要关系信号散落在聊天里、靠印象记忆、无法持续验证”的问题。它先校准事实与身份，再把人物、需求、供给、机会和行动整理成可链接的本地知识库。</p>
+        <p>系统不承诺收入，也不会自动群发、联系或撮合。它的价值是让每一个判断回到证据，让每一个外部动作都经过本人批准。</p>
       </div>
       <div className="method-metrics">
-        <div><strong>5</strong><span>个环节连成闭环</span></div>
-        <div><strong>1</strong><span>套可执行增长台账</span></div>
-        <div><strong>∞</strong><span>每一轮都积累资产</span></div>
+        <div><strong>5</strong><span>类核心关系对象</span></div>
+        <div><strong>0</strong><span>个自动外部动作</span></div>
+        <div><strong>1</strong><span>套本地证据链</span></div>
       </div>
     </section>
   );
@@ -233,16 +251,16 @@ function FlowExplorer() {
   const Icon = stage.icon;
 
   return (
-    <section className="section flow" id="流程">
+    <section className="section flow" id="workflow">
       <div className="section-heading section-heading--split">
         <div>
-          <p className="section-kicker">THE SYSTEM</p>
-          <h2>一套系统，<br />接住每一步。</h2>
+          <p className="section-kicker">HOW IT WORKS</p>
+          <h2>从关系信号，<br />到可批准的行动。</h2>
         </div>
-        <p>点击任一环节，看看它如何给下一环提供燃料。</p>
+        <p>点击任一环节，了解关系增长飞轮如何处理证据、未知项和人工批准。</p>
       </div>
       <div className="flow-shell">
-        <div className="flow-tabs" role="tablist" aria-label="增长飞轮环节">
+        <div className="flow-tabs" role="tablist" aria-label="关系增长飞轮工作流">
           {stages.map((item, index) => (
             <button
               type="button"
@@ -273,42 +291,44 @@ function FlowExplorer() {
   );
 }
 
-function Audience() {
-  return (
-    <section className="section audience" id="场景">
-      <div className="section-heading">
-        <p className="section-kicker">BUILT FOR RELATIONSHIPS</p>
-        <h2>适合每一门<br />依靠信任成交的生意。</h2>
-      </div>
-      <div className="audience-list">
-        {audiences.map((item) => (
-          <article key={item.number}>
-            <span>{item.number}</span>
-            <h3>{item.title}</h3>
-            <p>{item.copy}</p>
-            <ArrowUpRight weight="bold" />
-          </article>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 function OperatingRecord() {
-  const records = ["内容发布", "好友进入", "标签识别", "自动跟进", "咨询成交", "复购回流"];
+  const records = ["授权信号", "身份校准", "人物与供需", "机会验证", "人工批准", "周复盘"];
   return (
-    <section className="record-section" aria-label="增长飞轮运行记录示例">
+    <section className="record-section" aria-label="关系增长飞轮运行流程">
       <div className="record-header">
-        <div><Sparkle weight="fill" /> 增长运行记录</div>
-        <span>LIVE SYSTEM</span>
+        <div><Sparkle weight="fill" /> 证据链运行记录</div>
+        <span>LOCAL WORKFLOW</span>
       </div>
       <div className="record-track">
         {records.map((record, index) => (
           <div className="record-item" key={record}>
             <span>0{index + 1}</span>
             <strong>{record}</strong>
-            <small>{index === records.length - 1 ? "回到下一轮内容" : "信号已传递"}</small>
+            <small>{index === records.length - 1 ? "进入下一轮校准" : "状态与证据已保留"}</small>
           </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Outputs() {
+  return (
+    <section className="section audience" id="outputs">
+      <div className="section-heading">
+        <p className="section-kicker">WHAT YOU GET</p>
+        <h2>仓库里已经准备好<br />可复制、可检查的起点。</h2>
+      </div>
+      <div className="audience-list">
+        {outputs.map((item) => (
+          <article key={item.number}>
+            <span>{item.number}</span>
+            <h3>{item.title}</h3>
+            <p>{item.copy}</p>
+            <a href={item.href} target="_blank" rel="noreferrer" aria-label={`在 GitHub 查看${item.title}`}>
+              <ArrowUpRight weight="bold" />
+            </a>
+          </article>
         ))}
       </div>
     </section>
@@ -318,10 +338,10 @@ function OperatingRecord() {
 function FAQ() {
   const [open, setOpen] = useState(0);
   return (
-    <section className="section faq" id="问题">
+    <section className="section faq" id="faq">
       <div className="section-heading">
         <p className="section-kicker">QUESTIONS</p>
-        <h2>开始之前，<br />你可能还想知道。</h2>
+        <h2>开始之前，<br />先把边界说清楚。</h2>
       </div>
       <div className="faq-list">
         {faqs.map((item, index) => (
@@ -339,56 +359,40 @@ function FAQ() {
   );
 }
 
-function Contact() {
-  const [status, setStatus] = useState("idle");
-
-  function submit(event) {
-    event.preventDefault();
-    setStatus("loading");
-    window.setTimeout(() => setStatus("success"), 700);
-  }
-
+function RepositoryCTA() {
   return (
-    <section className="contact" id="诊断">
+    <section className="contact" id="github">
       <div className="contact__copy">
-        <p className="section-kicker">START THE LOOP</p>
-        <h2>让你的增长飞轮，<br />从今天开始转动。</h2>
-        <p>留下当前最想解决的增长问题，我们会用一张清晰的飞轮蓝图，帮你找到最值得先推动的一环。</p>
-        <div className="contact__note"><LockKey weight="duotone" /> 仅用于本次诊断沟通，不会公开或转交你的信息。</div>
+        <p className="section-kicker">OPEN THE REPOSITORY</p>
+        <h2>教程、模板、示例和脚本，<br />都在 GitHub。</h2>
+        <p>官网只做一件事：帮你快速判断这个项目是否适合自己。真正的安装说明、版本基线、空白模板、虚构示例和安全验收都以仓库为准。</p>
+        <div className="contact__note"><ShieldCheck weight="duotone" /> 公开仓库不应包含任何真实联系人、聊天原文、账号信息或密钥。</div>
       </div>
-      {status === "success" ? (
-        <div className="success-panel" role="status">
-          <span><Check weight="bold" /></span>
-          <h3>已记录你的增长问题</h3>
-          <p>这是官网演示提交状态。接入正式表单后，信息会进入你的业务工作流。</p>
-          <button type="button" onClick={() => setStatus("idle")}>再提交一条</button>
+      <div className="repo-panel">
+        <div className="repo-panel__head">
+          <span><GithubLogo weight="fill" /></span>
+          <div>
+            <small>PUBLIC REPOSITORY</small>
+            <strong>rfdiosuao / relationship-growth-flywheel</strong>
+          </div>
         </div>
-      ) : (
-        <form className="contact-form" onSubmit={submit}>
-          <label>
-            <span>怎么称呼你？</span>
-            <input required name="name" placeholder="你的名字 / 团队名" />
-          </label>
-          <label>
-            <span>方便联系的微信</span>
-            <input required name="wechat" placeholder="WeChat ID" />
-          </label>
-          <label className="contact-form__wide">
-            <span>现在最想推动哪一环？</span>
-            <select name="stage" defaultValue="">
-              <option value="" disabled>选择一个增长环节</option>
-              {stages.map((stage) => <option value={stage.name} key={stage.id}>{stage.name}</option>)}
-            </select>
-          </label>
-          <label className="contact-form__wide">
-            <span>简单说说当前卡点</span>
-            <textarea required name="challenge" rows="4" placeholder="例如：内容有阅读，但很少有人主动加微信……" />
-          </label>
-          <button className="button button--primary contact-form__wide" type="submit" disabled={status === "loading"}>
-            {status === "loading" ? <><CircleNotch className="spin" /> 正在生成诊断卡片</> : <>预约增长诊断 <PaperPlaneTilt weight="bold" /></>}
-          </button>
-        </form>
-      )}
+        <p>基于 Codex、CipherTalk 与 Obsidian 的本地关系知识库工作流。</p>
+        <div className="repo-panel__meta" aria-label="仓库信息">
+          <span>MIT License</span>
+          <span>Windows 10/11</span>
+          <span>Local First</span>
+          <span>Human Approval</span>
+        </div>
+        <div className="repo-panel__actions">
+          <a className="button button--primary" href={REPO_URL} target="_blank" rel="noreferrer">
+            <GithubLogo weight="fill" /> 打开 GitHub 仓库 <ArrowUpRight weight="bold" />
+          </a>
+          <a className="button button--secondary" href={TUTORIAL_URL} target="_blank" rel="noreferrer">
+            <BookOpenText weight="duotone" /> 阅读完整教程
+          </a>
+        </div>
+        <p className="repo-panel__note">如果项目对你有帮助，欢迎在 GitHub 点一个 Star。</p>
+      </div>
     </section>
   );
 }
@@ -397,13 +401,13 @@ function Footer() {
   return (
     <footer className="site-footer">
       <Logo />
-      <p>让内容、关系和数据持续推动下一次增长。</p>
+      <p>把散落在聊天里的关系信号，整理成可验证的下一步。</p>
       <div>
-        <a href="#方法">增长方法</a>
-        <a href="#流程">运行流程</a>
-        <a href="https://github.com/rfdiosuao/relationship-growth-flywheel" target="_blank" rel="noreferrer">GitHub <ArrowUpRight /></a>
+        <a href="#about">项目介绍</a>
+        <a href={TUTORIAL_URL} target="_blank" rel="noreferrer">完整教程</a>
+        <a href={REPO_URL} target="_blank" rel="noreferrer">GitHub <ArrowUpRight /></a>
       </div>
-      <small>© 2026 WEFLOW · 微信增长飞轮</small>
+      <small>© 2026 RELATIONSHIP GROWTH FLYWHEEL · 最后更新：<time dateTime="2026-07-22">2026-07-22</time></small>
     </footer>
   );
 }
@@ -418,9 +422,9 @@ export function App() {
         <Method />
         <FlowExplorer />
         <OperatingRecord />
-        <Audience />
+        <Outputs />
         <FAQ />
-        <Contact />
+        <RepositoryCTA />
       </main>
       <Footer />
     </>
