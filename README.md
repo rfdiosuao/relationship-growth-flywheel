@@ -1,5 +1,7 @@
 <div align="center">
 
+<strong>简体中文</strong> · <a href="README.en.md">English</a>
+
 <img src="assets/relationship-growth-flywheel-logo.png" width="168" alt="关系增长飞轮 Logo">
 
 # 关系增长飞轮
