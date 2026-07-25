@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowRight,
@@ -24,6 +24,7 @@ const REPO_URL = "https://github.com/rfdiosuao/relationship-growth-flywheel";
 const TUTORIAL_URL = `${REPO_URL}/blob/main/wechat-growth-flywheel-tutorial/%E5%BE%AE%E4%BF%A1%E5%A2%9E%E9%95%BF%E9%A3%9E%E8%BD%AE%E4%BF%9D%E5%A7%86%E7%BA%A7%E6%95%99%E7%A8%8B.md`;
 const STARTER_URL = `${REPO_URL}/tree/main/wechat-growth-flywheel-tutorial/starter-vault/%E5%BE%AE%E4%BF%A1%E5%A2%9E%E9%95%BF%E9%A3%9E%E8%BD%AE`;
 const EXAMPLE_URL = `${REPO_URL}/tree/main/wechat-growth-flywheel-tutorial/example-vault/%E5%BE%AE%E4%BF%A1%E5%A2%9E%E9%95%BF%E9%A3%9E%E8%BD%AE%E7%A4%BA%E4%BE%8B`;
+const ASSET_URL = [".", "assets"].join("/");
 
 const signals = [
   { className: "signal--content", icon: UsersThree, title: "人物校准", note: "稳定 ID 与证据摘要" },
@@ -118,7 +119,7 @@ const faqs = [
 function Logo() {
   return (
     <a className="brand" href="#top" aria-label="关系增长飞轮首页">
-      <img className="brand__mark" src="./assets/relationship-growth-flywheel-logo.png" width="32" height="32" alt="" />
+      <img className="brand__mark" src={`${ASSET_URL}/relationship-growth-flywheel-logo.png`} width="32" height="32" alt="" />
       <span className="brand__latin">RG<span>FLOW</span></span>
       <span className="brand__cn">关系增长飞轮</span>
     </a>
@@ -166,7 +167,7 @@ function Header({ menuOpen, setMenuOpen }) {
 function HeroSignal({ signal }) {
   const Icon = signal.icon;
   return (
-    <div className={`hero-signal ${signal.className}`}>
+    <div className={`hero-signal ${signal.className}`} aria-hidden="true">
       <span className="hero-signal__icon"><Icon weight="duotone" /></span>
       <span>
         <strong>{signal.title}</strong>
@@ -188,7 +189,7 @@ function Hero() {
   return (
     <section className="hero" id="top">
       <div className="hero-orbit" aria-hidden="true">
-        <img src="./assets/flywheel-orbit.png" alt="" width="1254" height="1254" fetchPriority="high" />
+        <img src={`${ASSET_URL}/flywheel-orbit.png`} alt="" width="1254" height="1254" fetchPriority="high" />
       </div>
       <div className="orbit-labels" aria-hidden="true">
         {orbitLabels.map(([className, label]) => (
@@ -247,8 +248,29 @@ function Method() {
 
 function FlowExplorer() {
   const [active, setActive] = useState(0);
+  const tabRefs = useRef([]);
   const stage = stages[active];
   const Icon = stage.icon;
+  const selectTab = (index) => {
+    const next = (index + stages.length) % stages.length;
+    setActive(next);
+    tabRefs.current[next]?.focus();
+  };
+  const handleTabKeyDown = (event, index) => {
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+      event.preventDefault();
+      selectTab(index + 1);
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+      event.preventDefault();
+      selectTab(index - 1);
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      selectTab(0);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      selectTab(stages.length - 1);
+    }
+  };
 
   return (
     <section className="section flow" id="workflow">
@@ -265,9 +287,14 @@ function FlowExplorer() {
             <button
               type="button"
               role="tab"
+              id={`workflow-tab-${item.id}`}
+              aria-controls={`workflow-panel-${item.id}`}
               aria-selected={active === index}
+              tabIndex={active === index ? 0 : -1}
               className={active === index ? "is-active" : ""}
               onClick={() => setActive(index)}
+              onKeyDown={(event) => handleTabKeyDown(event, index)}
+              ref={(element) => { tabRefs.current[index] = element; }}
               key={item.id}
             >
               <span>{item.id}</span>
@@ -276,7 +303,14 @@ function FlowExplorer() {
             </button>
           ))}
         </div>
-        <div className="flow-detail" role="tabpanel" key={stage.id}>
+        <div
+          className="flow-detail"
+          role="tabpanel"
+          id={`workflow-panel-${stage.id}`}
+          aria-labelledby={`workflow-tab-${stage.id}`}
+          tabIndex="0"
+          key={stage.id}
+        >
           <div className="flow-detail__icon"><Icon weight="duotone" /></div>
           <p className="flow-detail__eyebrow">{stage.name} · {stage.id}</p>
           <h3>{stage.kicker}</h3>
@@ -346,12 +380,18 @@ function FAQ() {
       <div className="faq-list">
         {faqs.map((item, index) => (
           <article className={open === index ? "is-open" : ""} key={item.q}>
-            <button type="button" aria-expanded={open === index} onClick={() => setOpen(open === index ? -1 : index)}>
+            <button
+              type="button"
+              id={`faq-button-${index}`}
+              aria-controls={`faq-panel-${index}`}
+              aria-expanded={open === index}
+              onClick={() => setOpen(open === index ? -1 : index)}
+            >
               <span>0{index + 1}</span>
               {item.q}
               <span className="faq-toggle">{open === index ? "−" : "+"}</span>
             </button>
-            {open === index && <p>{item.a}</p>}
+            {open === index && <p id={`faq-panel-${index}`} role="region" aria-labelledby={`faq-button-${index}`}>{item.a}</p>}
           </article>
         ))}
       </div>
@@ -407,7 +447,7 @@ function Footer() {
         <a href={TUTORIAL_URL} target="_blank" rel="noreferrer">完整教程</a>
         <a href={REPO_URL} target="_blank" rel="noreferrer">GitHub <ArrowUpRight /></a>
       </div>
-      <small>© 2026 RELATIONSHIP GROWTH FLYWHEEL · 最后更新：<time dateTime="2026-07-22">2026-07-22</time></small>
+      <small>© 2026 RELATIONSHIP GROWTH FLYWHEEL · 最后更新：<time dateTime="2026-07-26">2026-07-26</time></small>
     </footer>
   );
 }
@@ -416,8 +456,9 @@ export function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   return (
     <>
+      <a className="skip-link" href="#main-content">跳到主要内容</a>
       <Header menuOpen={menuOpen} setMenuOpen={setMenuOpen} />
-      <main>
+      <main id="main-content">
         <Hero />
         <Method />
         <FlowExplorer />

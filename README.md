@@ -1,5 +1,7 @@
 <div align="center">
 
+<strong>简体中文</strong> · <a href="README.en.md">English</a>
+
 <img src="assets/relationship-growth-flywheel-logo.png" width="168" alt="关系增长飞轮 Logo">
 
 # 关系增长飞轮
@@ -19,7 +21,7 @@
 [![Human Approval](https://img.shields.io/badge/external_actions-human_approval-F59E0B)](#安全边界)
 [![License](https://img.shields.io/badge/license-MIT-24292F)](LICENSE)
 
-[完整教程](wechat-growth-flywheel-tutorial/微信增长飞轮保姆级教程.md) · [安装验收](wechat-growth-flywheel-tutorial/安装与验收清单.md) · [空白模板库](wechat-growth-flywheel-tutorial/starter-vault/微信增长飞轮/README.md) · [虚构示例库](wechat-growth-flywheel-tutorial/example-vault/微信增长飞轮示例/README.md) · [飞书阅读版](https://my.feishu.cn/wiki/EiOZwHuIziQjsVkf17pc6a9TnGg)
+[官方网站](https://rfdiosuao.github.io/relationship-growth-flywheel/) · [完整教程](wechat-growth-flywheel-tutorial/微信增长飞轮保姆级教程.md) · [安装验收](wechat-growth-flywheel-tutorial/安装与验收清单.md) · [空白模板库](wechat-growth-flywheel-tutorial/starter-vault/微信增长飞轮/README.md) · [虚构示例库](wechat-growth-flywheel-tutorial/example-vault/微信增长飞轮示例/README.md) · [飞书阅读版](https://my.feishu.cn/wiki/EiOZwHuIziQjsVkf17pc6a9TnGg)
 
 </div>
 
