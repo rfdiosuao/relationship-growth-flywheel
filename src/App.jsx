@@ -25,6 +25,7 @@ const TUTORIAL_URL = `${REPO_URL}/blob/main/wechat-growth-flywheel-tutorial/%E5%
 const STARTER_URL = `${REPO_URL}/tree/main/wechat-growth-flywheel-tutorial/starter-vault/%E5%BE%AE%E4%BF%A1%E5%A2%9E%E9%95%BF%E9%A3%9E%E8%BD%AE`;
 const EXAMPLE_URL = `${REPO_URL}/tree/main/wechat-growth-flywheel-tutorial/example-vault/%E5%BE%AE%E4%BF%A1%E5%A2%9E%E9%95%BF%E9%A3%9E%E8%BD%AE%E7%A4%BA%E4%BE%8B`;
 const ASSET_URL = [".", "assets"].join("/");
+const LOGO_FILE = ["relationship", "growth", "flywheel", "logo.png"].join("-");
 
 const signals = [
   { className: "signal--content", icon: UsersThree, title: "人物校准", note: "稳定 ID 与证据摘要" },
@@ -119,7 +120,7 @@ const faqs = [
 function Logo() {
   return (
     <a className="brand" href="#top" aria-label="关系增长飞轮首页">
-      <img className="brand__mark" src={`${ASSET_URL}/relationship-growth-flywheel-logo.png`} width="32" height="32" alt="" />
+      <img className="brand__mark" src={`${ASSET_URL}/${LOGO_FILE}`} width="32" height="32" alt="" />
       <span className="brand__latin">RG<span>FLOW</span></span>
       <span className="brand__cn">关系增长飞轮</span>
     </a>
