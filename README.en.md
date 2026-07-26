@@ -6,7 +6,7 @@
 
 # Relationship Growth Flywheel
 
-**Turn scattered relationship signals from conversations into verifiable people, needs, offers, opportunities, and next actions.**
+**Turn valuable people and projects found across authorized group chats, visible social updates, and conversations into a local, verifiable relationship knowledge base.**
 
 A local-first relationship knowledge workflow built with Codex, CipherTalk, and Obsidian.
 

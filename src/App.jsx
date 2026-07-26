@@ -38,8 +38,8 @@ const stages = [
     id: "01",
     name: "输入",
     kicker: "只读取本人有权处理的关系信号",
-    copy: "通过本地只读桥接获取必要范围内的聊天信号，不公开原始会话，也不把未经授权的数据带出本机。",
-    points: ["最小必要范围", "本地只读输入", "失败状态如实保留"],
+    copy: "通过本地只读桥接，在本人有权处理的范围内读取群聊、可见朋友圈和聊天记录，不公开原始内容，也不把数据带出本机。",
+    points: ["群聊与聊天记录", "可见朋友圈信号", "本地只读处理"],
     icon: ChatCircleDots,
   },
   {
@@ -100,7 +100,7 @@ const outputs = [
 const faqs = [
   {
     q: "关系增长飞轮是什么？",
-    a: "它是一套开源、本地优先的关系知识库工作流。它把聊天中的人物、需求、供给、机会和行动整理进 Obsidian，并保留证据范围、置信度与验证状态。",
+    a: "它是一套开源、本地优先的微信关系知识库工作流。你可以用一份总提示词，把本人有权处理的群聊、可见朋友圈和聊天记录中的人物、项目、需求、供给与机会整理进 Obsidian。",
   },
   {
     q: "它会自动联系、群发或撮合吗？",
@@ -199,8 +199,8 @@ function Hero() {
       {signals.map((signal) => <HeroSignal signal={signal} key={signal.title} />)}
       <div className="hero__content">
         <p className="eyebrow"><span /> OPEN SOURCE · LOCAL FIRST · HUMAN APPROVAL</p>
-        <h1>把聊天里的关系信号，<br />变成可验证的下一步。</h1>
-        <p className="hero__summary">关系增长飞轮是一套开源、本地优先的关系知识库工作流。<br className="desktop-break" />把人物、需求、供给、机会与行动整理进 Obsidian，并让每个判断回到证据。</p>
+        <h1>微信里刚加了很多人？<br />一键整理有价值的人与项目。</h1>
+        <p className="hero__summary">从群聊、可见朋友圈和聊天记录中梳理关系信号，整理成人物、项目、需求与机会。<br className="desktop-break" />全程只在本地运行，原始聊天不上传，所有外部动作仍由你批准。</p>
         <div className="hero__actions">
           <a className="button button--primary" href={REPO_URL} target="_blank" rel="noreferrer">
             <GithubLogo weight="fill" /> 在 GitHub 查看项目 <ArrowUpRight weight="bold" />
@@ -234,7 +234,7 @@ function Method() {
         <h2>不是自动销售工具，<br />而是一套关系证据工作流。</h2>
       </div>
       <div className="method-copy">
-        <p>关系增长飞轮解决的是“重要关系信号散落在聊天里、靠印象记忆、无法持续验证”的问题。它先校准事实与身份，再把人物、需求、供给、机会和行动整理成可链接的本地知识库。</p>
+        <p>关系增长飞轮解决的是“短时间加了很多微信朋友，但有价值的人和项目散落在群聊、朋友圈与聊天记录里”的问题。它先校准事实与身份，再把人物、项目、需求、供给、机会和行动整理成可链接的本地知识库。</p>
         <p>系统不承诺收入，也不会自动群发、联系或撮合。它的价值是让每一个判断回到证据，让每一个外部动作都经过本人批准。</p>
       </div>
       <div className="method-metrics">
