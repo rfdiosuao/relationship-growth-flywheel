@@ -44,7 +44,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Validate repository and public package
-        shell: pwsh
+        shell: powershell
         run: |
           ./tests/Test-BrandingAndProvenance.ps1
           ./wechat-growth-flywheel-tutorial/scripts/Test-Package.ps1 -Phase skeleton
