@@ -71,7 +71,7 @@ test("prerenders indexable homepage content and SEO metadata", async () => {
   const html = await readFile(new URL("../dist/client/index.html", import.meta.url), "utf8");
   const schemaMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
 
-  assert.match(html, /<h1>把聊天里的关系信号/);
+  assert.match(html, /<h1>微信里刚加了很多人/);
   assert.match(html, /rel="canonical" href="https:\/\/rfdiosuao\.github\.io\/relationship-growth-flywheel\/"/);
   assert.match(html, /application\/ld\+json/);
   assert.match(html, /github\.com\/rfdiosuao\/relationship-growth-flywheel/);

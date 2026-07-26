@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowRight,
@@ -24,6 +24,8 @@ const REPO_URL = "https://github.com/rfdiosuao/relationship-growth-flywheel";
 const TUTORIAL_URL = `${REPO_URL}/blob/main/wechat-growth-flywheel-tutorial/%E5%BE%AE%E4%BF%A1%E5%A2%9E%E9%95%BF%E9%A3%9E%E8%BD%AE%E4%BF%9D%E5%A7%86%E7%BA%A7%E6%95%99%E7%A8%8B.md`;
 const STARTER_URL = `${REPO_URL}/tree/main/wechat-growth-flywheel-tutorial/starter-vault/%E5%BE%AE%E4%BF%A1%E5%A2%9E%E9%95%BF%E9%A3%9E%E8%BD%AE`;
 const EXAMPLE_URL = `${REPO_URL}/tree/main/wechat-growth-flywheel-tutorial/example-vault/%E5%BE%AE%E4%BF%A1%E5%A2%9E%E9%95%BF%E9%A3%9E%E8%BD%AE%E7%A4%BA%E4%BE%8B`;
+const ASSET_URL = [".", "assets"].join("/");
+const LOGO_FILE = ["relationship", "growth", "flywheel", "logo.png"].join("-");
 
 const signals = [
   { className: "signal--content", icon: UsersThree, title: "人物校准", note: "稳定 ID 与证据摘要" },
@@ -37,8 +39,8 @@ const stages = [
     id: "01",
     name: "输入",
     kicker: "只读取本人有权处理的关系信号",
-    copy: "通过本地只读桥接获取必要范围内的聊天信号，不公开原始会话，也不把未经授权的数据带出本机。",
-    points: ["最小必要范围", "本地只读输入", "失败状态如实保留"],
+    copy: "通过本地只读桥接，在本人有权处理的范围内读取群聊、可见朋友圈和聊天记录，不公开原始内容，也不把数据带出本机。",
+    points: ["群聊与聊天记录", "可见朋友圈信号", "本地只读处理"],
     icon: ChatCircleDots,
   },
   {
@@ -99,7 +101,7 @@ const outputs = [
 const faqs = [
   {
     q: "关系增长飞轮是什么？",
-    a: "它是一套开源、本地优先的关系知识库工作流。它把聊天中的人物、需求、供给、机会和行动整理进 Obsidian，并保留证据范围、置信度与验证状态。",
+    a: "它是一套开源、本地优先的微信关系知识库工作流。你可以用一份总提示词，把本人有权处理的群聊、可见朋友圈和聊天记录中的人物、项目、需求、供给与机会整理进 Obsidian。",
   },
   {
     q: "它会自动联系、群发或撮合吗？",
@@ -118,7 +120,7 @@ const faqs = [
 function Logo() {
   return (
     <a className="brand" href="#top" aria-label="关系增长飞轮首页">
-      <img className="brand__mark" src="./assets/relationship-growth-flywheel-logo.png" width="32" height="32" alt="" />
+      <img className="brand__mark" src={`${ASSET_URL}/${LOGO_FILE}`} width="32" height="32" alt="" />
       <span className="brand__latin">RG<span>FLOW</span></span>
       <span className="brand__cn">关系增长飞轮</span>
     </a>
@@ -166,7 +168,7 @@ function Header({ menuOpen, setMenuOpen }) {
 function HeroSignal({ signal }) {
   const Icon = signal.icon;
   return (
-    <div className={`hero-signal ${signal.className}`}>
+    <div className={`hero-signal ${signal.className}`} aria-hidden="true">
       <span className="hero-signal__icon"><Icon weight="duotone" /></span>
       <span>
         <strong>{signal.title}</strong>
@@ -188,7 +190,7 @@ function Hero() {
   return (
     <section className="hero" id="top">
       <div className="hero-orbit" aria-hidden="true">
-        <img src="./assets/flywheel-orbit.png" alt="" width="1254" height="1254" fetchPriority="high" />
+        <img src={`${ASSET_URL}/flywheel-orbit.png`} alt="" width="1254" height="1254" fetchPriority="high" />
       </div>
       <div className="orbit-labels" aria-hidden="true">
         {orbitLabels.map(([className, label]) => (
@@ -198,8 +200,8 @@ function Hero() {
       {signals.map((signal) => <HeroSignal signal={signal} key={signal.title} />)}
       <div className="hero__content">
         <p className="eyebrow"><span /> OPEN SOURCE · LOCAL FIRST · HUMAN APPROVAL</p>
-        <h1>把聊天里的关系信号，<br />变成可验证的下一步。</h1>
-        <p className="hero__summary">关系增长飞轮是一套开源、本地优先的关系知识库工作流。<br className="desktop-break" />把人物、需求、供给、机会与行动整理进 Obsidian，并让每个判断回到证据。</p>
+        <h1>微信里刚加了很多人？<br />一键整理有价值的人与项目。</h1>
+        <p className="hero__summary">从群聊、可见朋友圈和聊天记录中梳理关系信号，整理成人物、项目、需求与机会。<br className="desktop-break" />全程只在本地运行，原始聊天不上传，所有外部动作仍由你批准。</p>
         <div className="hero__actions">
           <a className="button button--primary" href={REPO_URL} target="_blank" rel="noreferrer">
             <GithubLogo weight="fill" /> 在 GitHub 查看项目 <ArrowUpRight weight="bold" />
@@ -233,7 +235,7 @@ function Method() {
         <h2>不是自动销售工具，<br />而是一套关系证据工作流。</h2>
       </div>
       <div className="method-copy">
-        <p>关系增长飞轮解决的是“重要关系信号散落在聊天里、靠印象记忆、无法持续验证”的问题。它先校准事实与身份，再把人物、需求、供给、机会和行动整理成可链接的本地知识库。</p>
+        <p>关系增长飞轮解决的是“短时间加了很多微信朋友，但有价值的人和项目散落在群聊、朋友圈与聊天记录里”的问题。它先校准事实与身份，再把人物、项目、需求、供给、机会和行动整理成可链接的本地知识库。</p>
         <p>系统不承诺收入，也不会自动群发、联系或撮合。它的价值是让每一个判断回到证据，让每一个外部动作都经过本人批准。</p>
       </div>
       <div className="method-metrics">
@@ -247,8 +249,29 @@ function Method() {
 
 function FlowExplorer() {
   const [active, setActive] = useState(0);
+  const tabRefs = useRef([]);
   const stage = stages[active];
   const Icon = stage.icon;
+  const selectTab = (index) => {
+    const next = (index + stages.length) % stages.length;
+    setActive(next);
+    tabRefs.current[next]?.focus();
+  };
+  const handleTabKeyDown = (event, index) => {
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+      event.preventDefault();
+      selectTab(index + 1);
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+      event.preventDefault();
+      selectTab(index - 1);
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      selectTab(0);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      selectTab(stages.length - 1);
+    }
+  };
 
   return (
     <section className="section flow" id="workflow">
@@ -265,9 +288,14 @@ function FlowExplorer() {
             <button
               type="button"
               role="tab"
+              id={`workflow-tab-${item.id}`}
+              aria-controls={`workflow-panel-${item.id}`}
               aria-selected={active === index}
+              tabIndex={active === index ? 0 : -1}
               className={active === index ? "is-active" : ""}
               onClick={() => setActive(index)}
+              onKeyDown={(event) => handleTabKeyDown(event, index)}
+              ref={(element) => { tabRefs.current[index] = element; }}
               key={item.id}
             >
               <span>{item.id}</span>
@@ -276,7 +304,14 @@ function FlowExplorer() {
             </button>
           ))}
         </div>
-        <div className="flow-detail" role="tabpanel" key={stage.id}>
+        <div
+          className="flow-detail"
+          role="tabpanel"
+          id={`workflow-panel-${stage.id}`}
+          aria-labelledby={`workflow-tab-${stage.id}`}
+          tabIndex="0"
+          key={stage.id}
+        >
           <div className="flow-detail__icon"><Icon weight="duotone" /></div>
           <p className="flow-detail__eyebrow">{stage.name} · {stage.id}</p>
           <h3>{stage.kicker}</h3>
@@ -346,12 +381,18 @@ function FAQ() {
       <div className="faq-list">
         {faqs.map((item, index) => (
           <article className={open === index ? "is-open" : ""} key={item.q}>
-            <button type="button" aria-expanded={open === index} onClick={() => setOpen(open === index ? -1 : index)}>
+            <button
+              type="button"
+              id={`faq-button-${index}`}
+              aria-controls={`faq-panel-${index}`}
+              aria-expanded={open === index}
+              onClick={() => setOpen(open === index ? -1 : index)}
+            >
               <span>0{index + 1}</span>
               {item.q}
               <span className="faq-toggle">{open === index ? "−" : "+"}</span>
             </button>
-            {open === index && <p>{item.a}</p>}
+            {open === index && <p id={`faq-panel-${index}`} role="region" aria-labelledby={`faq-button-${index}`}>{item.a}</p>}
           </article>
         ))}
       </div>
@@ -407,7 +448,7 @@ function Footer() {
         <a href={TUTORIAL_URL} target="_blank" rel="noreferrer">完整教程</a>
         <a href={REPO_URL} target="_blank" rel="noreferrer">GitHub <ArrowUpRight /></a>
       </div>
-      <small>© 2026 RELATIONSHIP GROWTH FLYWHEEL · 最后更新：<time dateTime="2026-07-22">2026-07-22</time></small>
+      <small>© 2026 RELATIONSHIP GROWTH FLYWHEEL · 最后更新：<time dateTime="2026-07-26">2026-07-26</time></small>
     </footer>
   );
 }
@@ -416,8 +457,9 @@ export function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   return (
     <>
+      <a className="skip-link" href="#main-content">跳到主要内容</a>
       <Header menuOpen={menuOpen} setMenuOpen={setMenuOpen} />
-      <main>
+      <main id="main-content">
         <Hero />
         <Method />
         <FlowExplorer />
