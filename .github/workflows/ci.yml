@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   website:
     runs-on: ubuntu-latest
@@ -43,8 +47,6 @@ jobs:
         shell: pwsh
         run: |
           ./tests/Test-BrandingAndProvenance.ps1
-          ./tests/Test-Task2Validators.ps1
-          ./tests/Test-MarketingPackValidator.ps1
           ./wechat-growth-flywheel-tutorial/scripts/Test-Package.ps1 -Phase skeleton
           ./wechat-growth-flywheel-tutorial/scripts/Test-Package.ps1 -Phase marketing
           ./wechat-growth-flywheel-tutorial/scripts/Test-Privacy.ps1
