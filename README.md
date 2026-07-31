@@ -136,6 +136,13 @@ powershell -ExecutionPolicy Bypass -File wechat-growth-flywheel-tutorial/scripts
 
 核心关系库完成最终验收后，再选择安装 [Marketing Skills 增长增强包](wechat-growth-flywheel-tutorial/extensions/marketing-skills-growth-pack/README.md)。增强包只读取本人明确选择的、已确认且已脱敏的聚合结论，用于生成客户信号主题、内容机会、增长循环和本地草稿；跳过它不影响核心关系库使用。
 
+## Bonjour 双向交换扩展
+
+- [系统设计：Bonjour 双向交换引擎](docs/superpowers/specs/2026-07-31-bonjour-bilateral-exchange-engine-design.md)
+- [实施计划与验收命令](docs/superpowers/plans/2026-07-31-bonjour-bilateral-exchange-engine.md)
+
+公开文档只包含结构模板、审批状态机和验收规则；运行前需要把 `<VaultRoot>` 替换为自己确认的 Obsidian Vault 路径。不要把真实账号、联系人、聊天、朋友圈、微信内部 ID 或本地绝对路径提交到公开仓库。
+
 ## 安全边界
 
 - 只处理本人有权使用的数据，不读取他人账号或未经授权的会话；
