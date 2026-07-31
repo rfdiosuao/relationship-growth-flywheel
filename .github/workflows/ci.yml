@@ -1,0 +1,56 @@
+name: Validate project
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  website:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build website
+        run: npm run build
+
+      - name: Test website
+        run: npm run test:sites
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev
+
+  repository:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Validate repository and public package
+        shell: powershell
+        run: |
+          ./tests/Test-BrandingAndProvenance.ps1
+          ./wechat-growth-flywheel-tutorial/scripts/Test-Package.ps1 -Phase skeleton
+          ./wechat-growth-flywheel-tutorial/scripts/Test-Package.ps1 -Phase marketing
+          ./wechat-growth-flywheel-tutorial/scripts/Test-Privacy.ps1
+          ./wechat-growth-flywheel-tutorial/scripts/Test-Vault.ps1 -Mode starter
+          ./wechat-growth-flywheel-tutorial/scripts/Test-Vault.ps1 -Mode example
+          ./wechat-growth-flywheel-tutorial/scripts/Test-Prompt.ps1
+          ./wechat-growth-flywheel-tutorial/scripts/Test-MarketingPack.ps1 -Mode repository
