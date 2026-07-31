@@ -21,7 +21,7 @@
 [![Human Approval](https://img.shields.io/badge/external_actions-human_approval-F59E0B)](#安全边界)
 [![License](https://img.shields.io/badge/license-MIT-24292F)](LICENSE)
 
-[官方网站](https://rfdiosuao.github.io/relationship-growth-flywheel/) · [完整教程](wechat-growth-flywheel-tutorial/微信增长飞轮保姆级教程.md) · [安装验收](wechat-growth-flywheel-tutorial/安装与验收清单.md) · [空白模板库](wechat-growth-flywheel-tutorial/starter-vault/微信增长飞轮/README.md) · [虚构示例库](wechat-growth-flywheel-tutorial/example-vault/微信增长飞轮示例/README.md) · [飞书阅读版](https://my.feishu.cn/wiki/EiOZwHuIziQjsVkf17pc6a9TnGg)
+[官方网站](https://rfdiosuao.github.io/relationship-growth-flywheel/) · [完整教程](wechat-growth-flywheel-tutorial/微信增长飞轮保姆级教程.md) · [安装验收](wechat-growth-flywheel-tutorial/安装与验收清单.md) · [空白模板库](wechat-growth-flywheel-tutorial/starter-vault/微信增长飞轮/README.md) · [虚构示例库](wechat-growth-flywheel-tutorial/example-vault/微信增长飞轮示例/README.md) · [加入交流群](#加入交流群) · [飞书阅读版](https://my.feishu.cn/wiki/EiOZwHuIziQjsVkf17pc6a9TnGg)
 
 </div>
 
@@ -188,6 +188,21 @@ powershell -ExecutionPolicy Bypass -File wechat-growth-flywheel-tutorial/scripts
 ```
 
 `Test-Package.ps1 -Phase final` 是真实环境最终验收门：只有完成端到端实测并生成真实的 `dry-run-log.md` 后才应通过。请勿用虚构日志绕过它。
+
+## 加入交流群
+
+欢迎加入「微信增长飞轮」交流群，讨论安装使用、关系知识库搭建、数据源接入和合作实践。
+
+<p align="center">
+  <img src="assets/wechat-growth-flywheel-community-qr.jpg" width="360" alt="微信增长飞轮交流群二维码，有效期至 2026 年 8 月 7 日">
+</p>
+
+<p align="center">
+  微信扫码加入「微信增长飞轮」交流群。当前二维码有效期至 <strong>2026 年 8 月 7 日</strong>；过期后会在此位置替换为新二维码。
+</p>
+
+> [!IMPORTANT]
+> 请勿在群内或公开仓库上传未经授权的联系人、聊天记录、微信内部 ID 或其他敏感信息。
 
 ## 第三方、许可与贡献
 
