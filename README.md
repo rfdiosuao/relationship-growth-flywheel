@@ -16,6 +16,13 @@
 3. 使用[核心一键建库提示词](wechat-growth-flywheel-tutorial/Codex一键建库总提示词.md)。
 4. 核心建库完成并通过最终验收后，可选择安装 [Marketing Skills 增长增强包](wechat-growth-flywheel-tutorial/extensions/marketing-skills-growth-pack/README.md)。
 
+## Bonjour 双向交换扩展
+
+- [系统设计：Bonjour 双向交换引擎](docs/superpowers/specs/2026-07-31-bonjour-bilateral-exchange-engine-design.md)
+- [实施计划与验收命令](docs/superpowers/plans/2026-07-31-bonjour-bilateral-exchange-engine.md)
+
+公开文档只包含结构模板、审批状态机和验收规则；运行前需要把 `<VaultRoot>` 替换为自己确认的 Obsidian Vault 路径。不要把真实账号、联系人、聊天、朋友圈、微信内部 ID 或本地绝对路径提交到公开仓库。
+
 ## 安全边界
 
 - 不自动外联、发布、投放、报价、介绍、撮合或花费预算。
