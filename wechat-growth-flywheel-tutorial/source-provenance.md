@@ -1,27 +1,33 @@
 # 来源与实测版本
 
-## CipherTalk
+## WeFlow
 
-- 规范仓库：https://github.com/ILoveBingLu/CipherTalk
-- 固定版本：https://github.com/ILoveBingLu/CipherTalk/releases/tag/v2026.7.16
-- tag commit：`c68ebc5d79568308aa7caea0fe1c4847b509e7ab`
-- 许可：CC BY-NC-SA 4.0（署名—非商业性使用—相同方式共享）
-- 本教程不再分发 CipherTalk 安装包，读者必须从规范仓库下载。
+- Fork 仓库：https://github.com/rfdiosuao/WeFlow
+- 上游仓库：https://github.com/hicccc77/WeFlow
+- 核对源码：https://github.com/rfdiosuao/WeFlow/tree/692fbe817e8604d07c103bea3fa21dd77ba97eee
+- commit：`692fbe817e8604d07c103bea3fa21dd77ba97eee`
+- `package.json` 版本：`5.0.0`（源码版本，不是已核实的 release tag）
+- API 文档：[HTTP-API.md](https://github.com/rfdiosuao/WeFlow/blob/692fbe817e8604d07c103bea3fa21dd77ba97eee/docs/HTTP-API.md)
+- 许可：[CC BY-NC-SA 4.0](https://github.com/rfdiosuao/WeFlow/blob/692fbe817e8604d07c103bea3fa21dd77ba97eee/LICENSE)
+- 2026-09-14 已核对源码、接口和许可文件；尚未完成真实微信数据的端到端实测。
+- Fork 尚无已核实的发行安装包；按 README 构建固定 commit，或选用上游发行包并另记实际来源与版本。本教程不再分发 WeFlow 源码或二进制。
+
+下列软件版本是既有环境参考，不代表与 WeFlow 已完成联合实测。
 
 ## Obsidian
 
 - 官方下载：https://obsidian.md/download
-- 实测版本：1.12.7
+- 参考版本：1.12.7
 
 ## Codex
 
 - 官方文档：https://developers.openai.com/codex/
-- 实测桌面版：26.707.9981.0
+- 参考桌面版：26.707.9981.0
 
 ## 微信
 
-- 实测 Windows 客户端：Weixin 4.1.11.54
-- 本教程不保证其他客户端版本与 CipherTalk v2026.7.16 完全兼容。
+- 参考 Windows 客户端：Weixin 4.1.11.54
+- 本教程不保证其他客户端版本与 WeFlow 5.0.0 完全兼容。
 
 ## Marketing Skills
 

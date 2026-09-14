@@ -1,3 +1,5 @@
+> 历史设计记录：名称与来源已于 2026-09-14 迁移到 WeFlow。下文旧接入草案不作为当前安装或实测依据；当前流程、HTTP API 和验证状态以 `wechat-growth-flywheel-tutorial/安装与验收清单.md`、`source-provenance.md`、`tested-environment.json` 为准。WeFlow 5.0.0 是源码版本，不是已核实的 release tag。
+
 # Relationship Growth Flywheel Marketing Pack Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
@@ -13,7 +15,7 @@
 - Public project name: `关系增长飞轮 / Relationship Growth Flywheel`; repository name: `relationship-growth-flywheel`; first edition: `关系增长飞轮：微信实战版`.
 - Project license: MIT, with `Copyright (c) 2026 Relationship Growth Flywheel contributors`; third-party components keep their own licenses.
 - The first tested edition remains Windows 10/11 x64 only; do not add macOS, Linux, or mobile installation branches.
-- Preserve the tested core baseline: Windows 11 Pro 10.0.26200, Codex Desktop 26.707.9981.0, Weixin 4.1.11.54, CipherTalk v2026.7.16 at `c68ebc5d79568308aa7caea0fe1c4847b509e7ab`, and Obsidian 1.12.7.
+- Preserve the tested core baseline: Windows 11 Pro 10.0.26200, Codex Desktop 26.707.9981.0, Weixin 4.1.11.54, WeFlow 5.0.0 at `692fbe817e8604d07c103bea3fa21dd77ba97eee`, and Obsidian 1.12.7.
 - Marketing Skills is fixed to `coreyhaines31/marketingskills` v2.8.12 at commit `67264763cb107d61749f418d081c56e5bcbc0209`, MIT.
 - Agent Skills CLI is fixed to `vercel-labs/skills` version 1.5.19, MIT; install project-local for agent `codex` with `--copy`, `--yes`, and `DISABLE_TELEMETRY=1`.
 - Install exactly `product-marketing`, `customer-research`, `content-strategy`, `marketing-loops`, and `copywriting`; do not install all upstream skills.
@@ -22,7 +24,7 @@
 - The enhancement pack is optional. All core tests must pass when the overlay and five Skills are absent from a reader's private Vault.
 - Core evidence confidence remains governed by `09_数据源与规则/证据与置信度规则.md`; the enhancement pack's three-source marketing aggregation rule is downstream-only and must not overwrite core person/demand confidence.
 - Public text and scripts use UTF-8 and must not contain an author username, author absolute path, real contact, real group, WeChat ID, conversation ID, raw quote, secret, raw database, raw XML, or local configuration.
-- Codex is not described as directly reading WeChat. The core data chain remains CipherTalk local read-only bridge → MCP → Codex → Obsidian.
+- Codex is not described as directly reading WeChat. The core data chain remains WeFlow local read-only bridge → MCP → Codex → Obsidian.
 - All send, publish, spend, contact, introduce, quote, and match actions stop at an explicit human gate. Enhancement outputs always default to `user_approved: false` and `external_action: none`.
 - Tool failure and missing samples stay `未知` or `null`; they never become zero. `identity_pending: true` excludes the record from enhancement input.
 - The user's authorization for automatic execution covers local files, local validation, versioned context, and drafts only; it is not permission for any external communication, publication, ad spend, quote, introduction, or matching action.
@@ -206,7 +208,7 @@ Create `README.md` with these exact sections and links:
 ```markdown
 # 关系增长飞轮 / Relationship Growth Flywheel
 
-用 Codex、CipherTalk 和 Obsidian，把本人有权处理的聊天信号变成可验证、可行动、可复盘的私人关系资产库。
+用 Codex、WeFlow 和 Obsidian，把本人有权处理的聊天信号变成可验证、可行动、可复盘的私人关系资产库。
 
 当前唯一实测版本是 [关系增长飞轮：微信实战版](wechat-growth-flywheel-tutorial/README.md)，支持 Windows 10/11 x64。
 
@@ -226,7 +228,7 @@ Create `README.md` with these exact sections and links:
 
 ## 第三方与许可
 
-本项目自身采用 [MIT License](LICENSE)。CipherTalk、Marketing Skills、Agent Skills CLI、Obsidian、Codex、Windows 和微信继续适用各自许可与条款，详见[来源与实测版本](wechat-growth-flywheel-tutorial/source-provenance.md)和[第三方说明](wechat-growth-flywheel-tutorial/NOTICE.md)。
+本项目自身采用 [MIT License](LICENSE)。WeFlow、Marketing Skills、Agent Skills CLI、Obsidian、Codex、Windows 和微信继续适用各自许可与条款，详见[来源与实测版本](wechat-growth-flywheel-tutorial/source-provenance.md)和[第三方说明](wechat-growth-flywheel-tutorial/NOTICE.md)。
 ```
 
 - [ ] **Step 5: Update package branding and provenance**
@@ -836,7 +838,7 @@ Change the main tutorial H1 to:
 # 关系增长飞轮：微信实战版（Windows 保姆级教程）
 ```
 
-Rename `### 5.4 可选 Skill 的边界` to `### 5.4 可选 CipherTalk 操作指导 Skill 的边界`.
+Rename `### 5.4 可选 Skill 的边界` to `### 5.4 可选 WeFlow 操作指导 Skill 的边界`.
 
 Add the unnumbered optional chapter between Chapters 9 and 10. It must cover, in order:
 
@@ -993,7 +995,7 @@ Fill every field during the same run:
 - 是否使用作者原有配置：否
 - Codex 版本：
 - Weixin 版本或合成无数据模式：
-- CipherTalk 版本：v2026.7.16
+- WeFlow 版本：5.0.0
 - Obsidian 版本：1.12.7
 - Node.js 版本：
 - npm/npx 版本：

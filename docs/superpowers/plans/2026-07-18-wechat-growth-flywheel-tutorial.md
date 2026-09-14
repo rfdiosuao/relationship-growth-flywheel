@@ -1,22 +1,24 @@
+> 历史设计记录：名称与来源已于 2026-09-14 迁移到 WeFlow。下文旧接入草案不作为当前安装或实测依据；当前流程、HTTP API 和验证状态以 `wechat-growth-flywheel-tutorial/安装与验收清单.md`、`source-provenance.md`、`tested-environment.json` 为准。WeFlow 5.0.0 是源码版本，不是已核实的 release tag。
+
 # 微信增长飞轮保姆级教程 Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 交付一套面向 Windows 10/11 普通 Codex 用户的中文保姆级教程包，使读者能够安装并验证 CipherTalk、Obsidian CLI 与 Codex MCP，复制总提示词后生成自己的微信增长飞轮 Obsidian Vault。
+**Goal:** 交付一套面向 Windows 10/11 普通 Codex 用户的中文保姆级教程包，使读者能够安装并验证 WeFlow、Obsidian CLI 与 Codex MCP，复制总提示词后生成自己的微信增长飞轮 Obsidian Vault。
 
 **Architecture:** 教程包分为四个相互独立但可组合的单元：经过版本钉死的安装文档、可直接打开的空白 Vault、完全合成的示例 Vault、受严格证据与人工确认规则约束的 Codex 总提示词。PowerShell 验证脚本负责文件完整性、Vault schema、提示词关键约束和隐私泄漏扫描；最终用干净 Windows 环境复跑并以脱敏截图证明结果。
 
-**Tech Stack:** Windows 11 x64、PowerShell 7/Windows PowerShell 5.1、Codex Desktop、CipherTalk MCP、Obsidian 1.12.7、Obsidian CLI、Markdown、YAML Properties、JSON、Git。
+**Tech Stack:** Windows 11 x64、PowerShell 7/Windows PowerShell 5.1、Codex Desktop、WeFlow MCP、Obsidian 1.12.7、Obsidian CLI、Markdown、YAML Properties、JSON、Git。
 
 ## Global Constraints
 
 - 第一版只支持 Windows 10/11 x64；不写 macOS、Linux 或手机端安装分支。
-- 实测基线固定为 Windows 11 专业版 10.0.26200、Codex Desktop 26.707.9981.0、Weixin 4.1.11.54、CipherTalk 2026.7.16、Obsidian 1.12.7。
-- CipherTalk 规范仓库固定为 `https://github.com/ILoveBingLu/CipherTalk`；教程固定使用 tag `v2026.7.16`，tag commit 为 `c68ebc5d79568308aa7caea0fe1c4847b509e7ab`。
-- CipherTalk 许可为 CC BY-NC-SA 4.0；教程只链接上游 release，不打包或再分发 CipherTalk 二进制。
+- 实测基线固定为 Windows 11 专业版 10.0.26200、Codex Desktop 26.707.9981.0、Weixin 4.1.11.54、WeFlow 5.0.0、Obsidian 1.12.7。
+- WeFlow 规范仓库固定为 `https://github.com/rfdiosuao/WeFlow`；教程固定使用 tag `5.0.0`，tag commit 为 `692fbe817e8604d07c103bea3fa21dd77ba97eee`。
+- WeFlow 许可为 CC BY-NC-SA 4.0；教程只链接上游 release，不打包或再分发 WeFlow 二进制。
 - 所有公开文本与脚本使用 UTF-8；公开包不得出现作者机器用户名、作者绝对路径、真实联系人、真实群名、微信 ID、会话 ID、原句、密钥、原始数据库或原始 XML。
-- CipherTalk 的原始数据库保持本地；任何提供给 Codex 模型的摘要或工具输出仍可能按所选模型与服务条款处理，教程必须要求最小化输入并提醒读者审阅相关隐私条款。
-- Codex 本身不得被描述为可直接读取微信；数据链路必须写成 CipherTalk 本地只读桥 → MCP → Codex → Obsidian。
+- WeFlow 的原始数据库保持本地；任何提供给 Codex 模型的摘要或工具输出仍可能按所选模型与服务条款处理，教程必须要求最小化输入并提醒读者审阅相关隐私条款。
+- Codex 本身不得被描述为可直接读取微信；数据链路必须写成 WeFlow 本地只读桥 → MCP → Codex → Obsidian。
 - 所有外联、转发、介绍、报价和撮合默认停止在人工确认门；机会卡默认 `user_approved: false`。
 - 采集、证据校准、评分、语义复审和稳定编号必须分阶段；数量配额不得覆盖证据事实。
 - 新手默认参数为 20–30 个候选、精选 10 人、1–3 个待验证机会；30 人和 5 个机会作为进阶参数。
@@ -122,21 +124,21 @@ wechat-growth-flywheel-tutorial/
 - Create: `wechat-growth-flywheel-tutorial/NOTICE.md`
 
 **Interfaces:**
-- Consumes: 当前安装环境、CipherTalk GitHub 仓库、设计规格。
+- Consumes: 当前安装环境、WeFlow GitHub 仓库、设计规格。
 - Produces: 后续安装章节引用的唯一版本表、规范下载地址和许可说明。
 
-- [ ] **Step 1: 验证 CipherTalk tag 与 commit**
+- [ ] **Step 1: 验证 WeFlow tag 与 commit**
 
 Run:
 
 ```powershell
-git ls-remote https://github.com/ILoveBingLu/CipherTalk.git refs/tags/v2026.7.16
+git ls-remote https://github.com/rfdiosuao/WeFlow.git refs/heads/main
 ```
 
 Expected:
 
 ```text
-c68ebc5d79568308aa7caea0fe1c4847b509e7ab	refs/tags/v2026.7.16
+692fbe817e8604d07c103bea3fa21dd77ba97eee	refs/heads/main
 ```
 
 - [ ] **Step 2: 创建实测环境 JSON**
@@ -154,10 +156,10 @@ Create `wechat-growth-flywheel-tutorial/tested-environment.json` with exact cont
   },
   "codex_desktop": "26.707.9981.0",
   "weixin": "4.1.11.54",
-  "ciphertalk": {
-    "repository": "https://github.com/ILoveBingLu/CipherTalk",
-    "release": "v2026.7.16",
-    "tag_commit": "c68ebc5d79568308aa7caea0fe1c4847b509e7ab",
+  "weflow": {
+    "repository": "https://github.com/rfdiosuao/WeFlow",
+    "release": "5.0.0",
+    "tag_commit": "692fbe817e8604d07c103bea3fa21dd77ba97eee",
     "license": "CC BY-NC-SA 4.0"
   },
   "obsidian": "1.12.7"
@@ -171,13 +173,13 @@ Create `wechat-growth-flywheel-tutorial/source-provenance.md` with these exact s
 ```markdown
 # 来源与实测版本
 
-## CipherTalk
+## WeFlow
 
-- 规范仓库：https://github.com/ILoveBingLu/CipherTalk
-- 固定版本：https://github.com/ILoveBingLu/CipherTalk/releases/tag/v2026.7.16
-- tag commit：`c68ebc5d79568308aa7caea0fe1c4847b509e7ab`
+- 规范仓库：https://github.com/rfdiosuao/WeFlow
+- 固定版本：https://github.com/rfdiosuao/WeFlow/tree/692fbe817e8604d07c103bea3fa21dd77ba97eee
+- tag commit：`692fbe817e8604d07c103bea3fa21dd77ba97eee`
 - 许可：CC BY-NC-SA 4.0（署名—非商业性使用—相同方式共享）
-- 本教程不再分发 CipherTalk 安装包，读者必须从规范仓库下载。
+- 本教程不再分发 WeFlow 安装包，读者必须从规范仓库下载。
 
 ## Obsidian
 
@@ -192,7 +194,7 @@ Create `wechat-growth-flywheel-tutorial/source-provenance.md` with these exact s
 ## 微信
 
 - 实测 Windows 客户端：Weixin 4.1.11.54
-- 本教程不保证其他客户端版本与 CipherTalk v2026.7.16 完全兼容。
+- 本教程不保证其他客户端版本与 WeFlow 5.0.0 完全兼容。
 ```
 
 - [ ] **Step 4: 创建上游许可提醒**
@@ -202,7 +204,7 @@ Create `wechat-growth-flywheel-tutorial/NOTICE.md`:
 ```markdown
 # 第三方项目说明
 
-本教程使用 CipherTalk 作为本地微信数据桥。CipherTalk 由 ILoveBingLu 维护，采用 CC BY-NC-SA 4.0 许可。本教程只提供安装链接、配置说明和使用方法，不包含或再分发 CipherTalk 源码与二进制。
+本教程使用 WeFlow 作为本地微信数据桥。WeFlow 由 ILoveBingLu 维护，采用 CC BY-NC-SA 4.0 许可。本教程只提供安装链接、配置说明和使用方法，不包含或再分发 WeFlow 源码与二进制。
 
 Obsidian、Codex、Windows 和微信分别受其各自许可、服务条款和隐私政策约束。读者应只处理本人有权使用的数据，并自行确认当地法律和平台条款要求。
 ```
@@ -212,8 +214,8 @@ Obsidian、Codex、Windows 和微信分别受其各自许可、服务条款和�
 Run:
 
 ```powershell
-Get-Content -Raw -Encoding UTF8 wechat-growth-flywheel-tutorial/tested-environment.json | ConvertFrom-Json | Select-Object -ExpandProperty ciphertalk
-rg -n "v2026\.7\.16|c68ebc5d79568308aa7caea0fe1c4847b509e7ab|CC BY-NC-SA 4\.0" wechat-growth-flywheel-tutorial
+Get-Content -Raw -Encoding UTF8 wechat-growth-flywheel-tutorial/tested-environment.json | ConvertFrom-Json | Select-Object -ExpandProperty weflow
+rg -n "v2026\.7\.16|692fbe817e8604d07c103bea3fa21dd77ba97eee|CC BY-NC-SA 4\.0" wechat-growth-flywheel-tutorial
 ```
 
 Expected: JSON 可解析；三项固定值均至少命中两处。
@@ -630,7 +632,7 @@ Create `wechat-growth-flywheel-tutorial/README.md`:
 
 ## 重要边界
 
-- Codex 不直接读取微信，数据通过 CipherTalk MCP 本地只读接口提供；
+- Codex 不直接读取微信，数据通过 WeFlow MCP 本地只读接口提供；
 - 不自动发送消息、介绍联系人或报价；
 - 不承诺收入；
 - 不公开真实人物库。
@@ -1074,7 +1076,7 @@ The prompt must tell Codex to ask only for the Vault path and the reader's prima
 The prompt must say:
 
 ```text
-你要把我本人有权处理的微信关系信号，整理成一个证据化、可行动、可复盘的 Obsidian 微信增长飞轮库。Codex 本身不直接读取微信；优先调用已配置的 CipherTalk MCP 只读工具。不得保存密钥、原始数据库、原始 XML、完整私聊、身份证、银行卡、密码或无关敏感信息。不得推断健康、政治立场、人格缺陷等敏感属性。不得自动发送任何消息、介绍、报价或撮合。
+你要把我本人有权处理的微信关系信号，整理成一个证据化、可行动、可复盘的 Obsidian 微信增长飞轮库。Codex 本身不直接读取微信；优先调用已配置的 WeFlow MCP 只读工具。不得保存密钥、原始数据库、原始 XML、完整私聊、身份证、银行卡、密码或无关敏感信息。不得推断健康、政治立场、人格缺陷等敏感属性。不得自动发送任何消息、介绍、报价或撮合。
 ```
 
 It must define `confirmed/high/medium/low` exactly as the approved design and explicitly state that forwarding, nicknames and mirrored text do not prove ownership of a resource or demand.
@@ -1083,7 +1085,7 @@ It must define `confirmed/high/medium/low` exactly as the approved design and ex
 
 The prompt must contain these exact phase headings and exit conditions:
 
-1. `Phase 0 — 环境预检`: verify Obsidian Vault, CipherTalk health, non-empty session read and visible-update read; stop if both real reads fail.
+1. `Phase 0 — 环境预检`: verify Obsidian Vault, WeFlow health, non-empty session read and visible-update read; stop if both real reads fail.
 2. `Phase 1 — 模板与规则`: validate the starter Vault; do not redesign schema without user approval.
 3. `Phase 2 — 小样本采集`: read paginated sessions, no more than 200 visible updates per batch, and the eight keywords independently; record range limitations.
 4. `Phase 3 — 去重候选池`: keep people separate from groups/official accounts; every candidate needs a dated evidence summary.
@@ -1101,7 +1103,7 @@ The prompt must contain these exact phase headings and exit conditions:
 The prompt must stop and ask the reader when:
 
 - Vault path is unknown;
-- CipherTalk real reads fail;
+- WeFlow real reads fail;
 - identities cannot be uniquely matched;
 - template and acceptance rules conflict;
 - thresholds cannot be met without weakening evidence;
@@ -1167,15 +1169,15 @@ The checklist must begin with unchecked items for:
 - a backup of important local data；
 - confirmation that only the reader's authorized data will be processed。
 
-- [ ] **Step 2: 创建 CipherTalk 安装与验证清单**
+- [ ] **Step 2: 创建 WeFlow 安装与验证清单**
 
 Use the fixed release URL:
 
 ```text
-https://github.com/ILoveBingLu/CipherTalk/releases/tag/v2026.7.16
+https://github.com/rfdiosuao/WeFlow/tree/692fbe817e8604d07c103bea3fa21dd77ba97eee
 ```
 
-Checklist items must cover download from the upstream release, install, launch, connect to the local Weixin account, locate `CipherTalk.exe` and `ciphertalk-mcp-bootstrap.cjs`, then perform health/status and a real non-empty `list_sessions` read.
+Checklist items must cover download from the upstream release, install, launch, connect to the local Weixin account, locate WeFlow and its local HTTP API, then perform health/status and a real non-empty `list_sessions` read.
 
 Add a warning that CC BY-NC-SA 4.0 prohibits commercial reuse of the upstream project outside its license terms; the tutorial is not a license opinion.
 
@@ -1209,12 +1211,7 @@ Expected: command resolves, version is printed, and the selected Vault path matc
 
 Include a redacted TOML example:
 
-```toml
-[mcp_servers.ciphertalk]
-command = '<CIPHERTALK_INSTALL_DIR>\CipherTalk.exe'
-args = [ '<CIPHERTALK_INSTALL_DIR>\ciphertalk-mcp-bootstrap.cjs' ]
-cwd = '<CIPHERTALK_INSTALL_DIR>'
-```
+当前接入使用本地 HTTP API，完整配置与验收代码见 `wechat-growth-flywheel-tutorial/安装与验收清单.md` 第 3 节。
 
 State that the reader must replace all three paths, must not add tokens to the tutorial, and must restart Codex after saving.
 
@@ -1224,7 +1221,7 @@ The validation sequence is health check → status → `list_sessions(limit=1)` 
 
 The final section must require all of:
 
-- CipherTalk process running；
+- WeFlow process running；
 - MCP tools visible in Codex；
 - at least one real session returned；
 - Obsidian CLI resolves；
@@ -1237,7 +1234,7 @@ The final section must require all of:
 Run:
 
 ```powershell
-rg -n "v2026\.7\.16|Get-Command obsidian|mcp_servers\.ciphertalk|list_sessions|只读|不自动" wechat-growth-flywheel-tutorial/安装与验收清单.md
+rg -n "v2026\.7\.16|Get-Command obsidian|mcp_servers\.weflow|list_sessions|只读|不自动" wechat-growth-flywheel-tutorial/安装与验收清单.md
 powershell -ExecutionPolicy Bypass -File wechat-growth-flywheel-tutorial/scripts/Test-Privacy.ps1
 ```
 
@@ -1280,8 +1277,8 @@ Cover these exact issues:
 
 1. `obsidian` command not found after PATH update—restart old processes and verify user PATH.
 2. Obsidian CLI long content parameter becomes empty—create a short file, then append in chunks or patch the file.
-3. CipherTalk reports `dbReady=false` but sessions are readable—trust a real minimal read and document the stale flag.
-4. CipherTalk health succeeds but real reads fail—stop; do not continue with fabricated data.
+3. WeFlow reports `dbReady=false` but sessions are readable—trust a real minimal read and document the stale flag.
+4. WeFlow health succeeds but real reads fail—stop; do not continue with fabricated data.
 5. Codex does not show MCP tools—validate TOML paths, restart Codex and inspect process paths.
 6. Session list stops at 200—paginate until the response reports no more results.
 7. Batch keyword search partially fails—retry each keyword independently and record coverage.
@@ -1310,7 +1307,7 @@ Provide a manual fallback:
 5. Select 10 people and create cards manually.
 6. Create only one unapproved opportunity.
 
-Make clear that the method remains usable even if CipherTalk, MCP or Codex is unavailable.
+Make clear that the method remains usable even if WeFlow, MCP or Codex is unavailable.
 
 - [ ] **Step 5: 验证故障覆盖**
 
@@ -1350,7 +1347,7 @@ The introduction must state:
 - tested versions from `tested-environment.json`；
 - estimated hands-on time 45–90 minutes excluding downloads and data indexing；
 - no programming knowledge required；
-- CipherTalk 原始数据库保持本地，但发送给 Codex 的摘要或工具输出可能按所选模型服务条款处理；教程要求最小化内容并先审阅隐私条款；
+- WeFlow 原始数据库保持本地，但发送给 Codex 的摘要或工具输出可能按所选模型服务条款处理；教程要求最小化内容并先审阅隐私条款；
 - the reader must stop if they do not have authority to process the data。
 
 Add a “每一步都有三部分” callout: action, expected result, failure link.
@@ -1367,15 +1364,15 @@ Embed the exact tested environment table, upstream links and CC BY-NC-SA notice.
 
 Add a decision gate: readers on macOS/Linux or unsupported Weixin versions should stop and not improvise with commands from this Windows guide.
 
-- [ ] **Step 4: 编写第 3 章 CipherTalk 安装**
+- [ ] **Step 4: 编写第 3 章 WeFlow 安装**
 
-Use release `v2026.7.16`. Each numbered step must include:
+Use release `5.0.0`. Each numbered step must include:
 
 - upstream URL；
 - what to download；
 - launch and authorization flow；
 - how to locate install directory without assuming `D:`；
-- how to identify `CipherTalk.exe` and `ciphertalk-mcp-bootstrap.cjs`；
+- how to identify WeFlow and its local HTTP API；
 - real-read acceptance rather than status-only acceptance；
 - links to exact troubleshooting anchors。
 
@@ -1387,7 +1384,7 @@ Use `https://obsidian.md/download`, explain Vault creation, PATH update, process
 
 - [ ] **Step 6: 编写第 5 章 Codex MCP 接入**
 
-Explain the TOML block, safe path substitution, Codex restart, tool visibility, health/status/real-read sequence, and why `ct-mcp-copilot` is optional guidance rather than a substitute for MCP itself.
+Explain the TOML block, safe path substitution, Codex restart, tool visibility, health/status/real-read sequence, and why `只读 API 操作说明` is optional guidance rather than a substitute for MCP itself.
 
 If the skill is redistributed later, require a separate license review. This tutorial version does not bundle the skill.
 
@@ -1396,7 +1393,7 @@ If the skill is redistributed later, require a separate license review. This tut
 Run:
 
 ```powershell
-rg -n "^## 第 [0-5] 章|v2026\.7\.16|CC BY-NC-SA|obsidian version|mcp_servers\.ciphertalk|Codex 本身" wechat-growth-flywheel-tutorial/微信增长飞轮保姆级教程.md
+rg -n "^## 第 [0-5] 章|v2026\.7\.16|CC BY-NC-SA|obsidian version|mcp_servers\.weflow|Codex 本身" wechat-growth-flywheel-tutorial/微信增长飞轮保姆级教程.md
 powershell -ExecutionPolicy Bypass -File wechat-growth-flywheel-tutorial/scripts/Test-Privacy.ps1
 ```
 
@@ -1479,11 +1476,11 @@ Only claim person cards, supply/demand counts, opportunities, external confirmat
 
 - [ ] **Step 6: 编写第 11 章故障与手工降级**
 
-Summarize the top seven failures inline and link every item to the full `常见故障与降级方案.md`. End with the six-step manual fallback so the tutorial remains useful without CipherTalk.
+Summarize the top seven failures inline and link every item to the full `常见故障与降级方案.md`. End with the six-step manual fallback so the tutorial remains useful without WeFlow.
 
 - [ ] **Step 7: 更新 README 为完整导航**
 
-Add links to the main tutorial, prompt, checklist, troubleshooting guide, starter Vault, example Vault, screenshots and provenance. Add a version badge line using plain text: `教程基线：2026-07-18 / CipherTalk v2026.7.16 / Obsidian 1.12.7`.
+Add links to the main tutorial, prompt, checklist, troubleshooting guide, starter Vault, example Vault, screenshots and provenance. Add a version badge line using plain text: `教程基线：2026-07-18 / WeFlow 5.0.0 / Obsidian 1.12.7`.
 
 - [ ] **Step 8: 验证整篇教程结构和链接文本**
 
@@ -1614,7 +1611,7 @@ Create `dry-run-log.md` with:
 - 日期：
 - Windows 版本：
 - 环境类型：Windows Sandbox / VM / 新用户配置
-- CipherTalk 版本：v2026.7.16
+- WeFlow 版本：5.0.0
 - Obsidian 版本：1.12.7
 - Codex 版本：
 - Weixin 版本：
@@ -1754,9 +1751,9 @@ Expected: tutorial files are clean; unrelated pre-existing untracked files may r
 
 ## Plan Self-Review Checklist
 
-- Spec coverage: tutorial purpose, Windows scope, CipherTalk install, Obsidian CLI, MCP, starter Vault, master prompt, synthetic example, screenshots, troubleshooting, privacy, clean-environment run and final packaging each map to a task.
-- Provenance: CipherTalk repository, tag, commit and CC BY-NC-SA 4.0 restrictions are explicit; binaries are not redistributed.
-- Data flow: every user-facing file must distinguish CipherTalk data access from Codex analysis.
+- Spec coverage: tutorial purpose, Windows scope, WeFlow install, Obsidian CLI, MCP, starter Vault, master prompt, synthetic example, screenshots, troubleshooting, privacy, clean-environment run and final packaging each map to a task.
+- Provenance: WeFlow repository, tag, commit and CC BY-NC-SA 4.0 restrictions are explicit; binaries are not redistributed.
+- Data flow: every user-facing file must distinguish WeFlow data access from Codex analysis.
 - Privacy: public package excludes real identities, messages, IDs, paths, secrets and raw data; screenshots use a synthetic presentation Vault.
 - Evidence quality: collection, calibration, scoring, semantic review and ID locking remain separate.
 - Approval gates: all opportunities default to `user_approved: false`; external actions require explicit approval.

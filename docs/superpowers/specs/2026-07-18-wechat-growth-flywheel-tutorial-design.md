@@ -1,3 +1,5 @@
+> 历史设计记录：名称与来源已于 2026-09-14 迁移到 WeFlow。下文旧接入草案不作为当前安装或实测依据；当前流程、HTTP API 和验证状态以 `wechat-growth-flywheel-tutorial/安装与验收清单.md`、`source-provenance.md`、`tested-environment.json` 为准。WeFlow 5.0.0 是源码版本，不是已核实的 release tag。
+
 # 微信增长飞轮保姆级教程设计
 
 **日期：** 2026-07-18
@@ -8,9 +10,9 @@
 
 制作一份普通 Codex 用户可以逐步照做的中文保姆级教程。读者完成后，应能在自己的 Windows 电脑上：
 
-1. 安装并验证微信数据读取开源项目 CipherTalk；
+1. 安装并验证微信数据读取开源项目 WeFlow；
 2. 安装 Obsidian，并启用可被自动化调用的 Obsidian CLI；
-3. 将 CipherTalk 通过 MCP 接入 Codex；
+3. 将 WeFlow 通过 MCP 接入 Codex；
 4. 创建一个空白的“微信增长飞轮” Obsidian Vault；
 5. 复制教程提供的 Codex 总提示词；
 6. 让 Codex 把本人有权处理的微信会话、可见动态和必要上下文，转化为证据化的人物库、供给库、需求库、机会看板和每周行动系统；
@@ -36,7 +38,7 @@
 
 ```text
 本人微信数据
-  → CipherTalk 本地只读数据桥
+  → WeFlow 本地只读数据桥
   → MCP 工具接口
   → Codex 分析与编排
   → Obsidian Markdown 资源库
@@ -72,7 +74,7 @@
 4. `完全虚构的示例库/`
    - 使用合成人物 P001、P002 演示人物卡、需求卡和机会卡之间的链接关系。
 5. `安装与验收清单.md`
-   - 读者逐项勾选 CipherTalk、MCP、Codex、Obsidian CLI 和 Vault 是否可用。
+   - 读者逐项勾选 WeFlow、MCP、Codex、Obsidian CLI 和 Vault 是否可用。
 6. `脱敏效果截图/`
    - 展示真实完成后的界面结构，但不能包含可反向识别的姓名、群名、原句、内部 ID、路径或账号信息。
 
@@ -118,17 +120,17 @@
 
 - Windows 版本；
 - Codex 桌面版版本；
-- CipherTalk 仓库的规范地址与本教程实测提交或版本；
+- WeFlow 仓库的规范地址与本教程实测提交或版本；
 - Obsidian 版本；
 - Obsidian CLI 启动器路径；
-- Node.js、Python 或其他由 CipherTalk 实际要求的运行时；
+- Node.js、Python 或其他由 WeFlow 实际要求的运行时；
 - 磁盘空间和本地保存位置。
 
-发布前必须将 CipherTalk 的规范仓库地址和实测版本钉死。没有固定来源和版本，教程不得发布。
+发布前必须将 WeFlow 的规范仓库地址和实测版本钉死。没有固定来源和版本，教程不得发布。
 
 本章还要提醒读者备份数据、只使用本人账号、不要在截图或日志中暴露密钥和私人内容。
 
-### 第 3 章：安装并验证 CipherTalk
+### 第 3 章：安装并验证 WeFlow
 
 按开源项目的实际安装方式逐屏说明：
 
@@ -164,12 +166,12 @@
 
 教程必须记录原实践出现过的两个问题：旧进程看不到新 PATH，以及一次传入过长正文导致 CLI 参数失效。长内容写入应采用短文件创建后分块追加，或使用文件补丁方式。
 
-### 第 5 章：把 CipherTalk 接入 Codex
+### 第 5 章：把 WeFlow 接入 Codex
 
 覆盖：
 
-1. 安装或复制 `ct-mcp-copilot` Skill；
-2. 在 Codex 配置中添加 CipherTalk MCP；
+1. 安装或复制 `只读 API 操作说明` Skill；
+2. 在 Codex 配置中添加 WeFlow MCP；
 3. 重启 Codex；
 4. 验证 MCP 工具存在；
 5. 依次测试健康检查、状态、会话列表和动态时间线；
@@ -261,7 +263,7 @@
 
 至少覆盖：
 
-- CipherTalk 状态异常但真实读取可用；
+- WeFlow 状态异常但真实读取可用；
 - 会话接口单页上限导致数据不完整；
 - 关键词批量搜索部分失败；
 - Obsidian CLI 不在 PATH；
@@ -354,14 +356,14 @@
    - Vault 可被 Obsidian 打开；
    - 总控可导航到人物、供需、机会、行动和复盘；
    - 10 人最小版可完整演示一次机会验证闭环；
-   - 删除 CipherTalk 和 Codex 后，Markdown 库仍可人工维护。
+   - 删除 WeFlow 和 Codex 后，Markdown 库仍可人工维护。
 
 ## 9. 非目标
 
 第一版不包含：
 
 - macOS 或 Linux 安装；
-- 对所有微信版本和所有 CipherTalk 分支提供兼容保证；
+- 对所有微信版本和所有 WeFlow 分支提供兼容保证；
 - 全量导入通讯录；
 - 自动群发、自动私信或自动加好友；
 - 对联系人做敏感属性或人格推断；
@@ -374,7 +376,7 @@
 只有同时满足以下条件，教程才算完成：
 
 - 主教程的每一步都有动作、预期结果和失败分支；
-- CipherTalk、Obsidian CLI、MCP 与 Codex 的固定版本链路经过 Windows 干净环境复跑；
+- WeFlow、Obsidian CLI、MCP 与 Codex 的固定版本链路经过 Windows 干净环境复跑；
 - 总提示词经过至少一次空白库完整测试；
 - 模板包和合成示例库可以独立打开；
 - 原线程的后半程真实执行状态被如实描述；

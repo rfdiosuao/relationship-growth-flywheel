@@ -8,7 +8,7 @@
 
 **Turn valuable people and projects found across authorized group chats, visible social updates, and conversations into a local, verifiable relationship knowledge base.**
 
-A local-first relationship knowledge workflow built with Codex, CipherTalk, and Obsidian.
+A local-first relationship knowledge workflow built with Codex, WeFlow, and Obsidian.
 
 [Official website](https://rfdiosuao.github.io/relationship-growth-flywheel/) · [Chinese tutorial](wechat-growth-flywheel-tutorial/微信增长飞轮保姆级教程.md) · [Example vault](wechat-growth-flywheel-tutorial/example-vault/微信增长飞轮示例/README.md)
 
@@ -23,7 +23,7 @@ A local-first relationship knowledge workflow built with Codex, CipherTalk, and 
 
 Conversations often contain four overlapping signals: what a person can offer, what they need, who may complement whom, and what should be verified next. This project turns those signals into a local, reviewable workflow:
 
-1. Read only relationship data the user is authorized to process through CipherTalk's local bridge.
+1. Read only relationship data the user is authorized to process through WeFlow's local bridge.
 2. Separate facts, forwarded claims, assumptions, identity ambiguity, and unknowns.
 3. Build linked Obsidian records for people, needs, offers, opportunities, and follow-ups.
 4. Produce a small set of proposed actions that still require human approval.
@@ -42,7 +42,7 @@ It is not a bulk-messaging, contact-scraping, or autonomous sales tool. It does 
 
 ## Quick Start
 
-The currently tested workflow targets Windows 10/11 x64 with Weixin 4.1.11.54, CipherTalk v2026.7.16, Obsidian 1.12.7, and Codex Desktop 26.707.9981.0.
+The tutorial targets Windows 10/11 x64 and now uses the [WeFlow fork](https://github.com/rfdiosuao/WeFlow) (source version 5.0.0). The HTTP API integration has not yet been tested end to end with real Weixin data. Record actual versions and complete the acceptance checklist; earlier environment results do not validate this migration.
 
 1. Review the fully synthetic [example vault](wechat-growth-flywheel-tutorial/example-vault/微信增长飞轮示例/README.md).
 2. Follow the [installation and acceptance checklist](wechat-growth-flywheel-tutorial/安装与验收清单.md).
@@ -58,7 +58,7 @@ powershell -ExecutionPolicy Bypass -File wechat-growth-flywheel-tutorial/scripts
 ## Safety Boundary
 
 - Process only data you are authorized to use.
-- Keep Weixin and CipherTalk access local and read-only.
+- Keep Weixin and WeFlow access local and read-only.
 - Never publish contact names, IDs, chat quotations, databases, secrets, or local paths.
 - Never contact, introduce, quote, match, publish, or spend on behalf of the user without explicit approval for that action.
 - Preserve unknown, ambiguous, and `identity_pending` states instead of inventing certainty.

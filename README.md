@@ -10,13 +10,13 @@
 
 **把群聊、可见朋友圈和聊天记录里有价值的人与项目，一键整理成本地、可验证的关系知识库。**
 
-基于 Codex、CipherTalk 与 Obsidian 的本地关系知识库工作流。
+基于 Codex、WeFlow 与 Obsidian 的本地关系知识库工作流。
 
 [![GitHub Stars](https://img.shields.io/github/stars/rfdiosuao/relationship-growth-flywheel?style=flat&logo=github&label=Stars)](https://github.com/rfdiosuao/relationship-growth-flywheel/stargazers)
 [![Last Commit](https://img.shields.io/github/last-commit/rfdiosuao/relationship-growth-flywheel?label=Last%20commit)](https://github.com/rfdiosuao/relationship-growth-flywheel/commits/main)
 [![Windows](https://img.shields.io/badge/Windows_10%2F11-x64-0078D4?logo=windows11&logoColor=white)](wechat-growth-flywheel-tutorial/tested-environment.json)
 [![Obsidian](https://img.shields.io/badge/Obsidian-1.12.7-7C3AED?logo=obsidian&logoColor=white)](https://obsidian.md/)
-[![CipherTalk](https://img.shields.io/badge/CipherTalk-v2026.7.16-2F81F7)](https://github.com/ILoveBingLu/CipherTalk/releases/tag/v2026.7.16)
+[![WeFlow](https://img.shields.io/badge/WeFlow-HTTP_API-2F81F7)](https://github.com/rfdiosuao/WeFlow/tree/692fbe817e8604d07c103bea3fa21dd77ba97eee)
 [![Local First](https://img.shields.io/badge/data-local--first-198754)](#安全边界)
 [![Human Approval](https://img.shields.io/badge/external_actions-human_approval-F59E0B)](#安全边界)
 [![License](https://img.shields.io/badge/license-MIT-24292F)](LICENSE)
@@ -38,7 +38,7 @@
 
 | 环节 | 做什么 |
 | --- | --- |
-| 输入 | 通过 CipherTalk 本地只读桥，读取本人有权处理的微信关系信号 |
+| 输入 | 通过 WeFlow 本地只读桥，读取本人有权处理的微信关系信号 |
 | 校准 | 区分事实、转发、推测、身份歧义与未知项，保留证据范围和置信度 |
 | 结构化 | 在 Obsidian 中形成人物、需求、供给、机会和跟进记录 |
 | 行动 | 只生成待确认的下一步，不自动联系、介绍、报价或撮合 |
@@ -90,17 +90,17 @@ flowchart LR
 
 ### 1. 确认环境
 
-当前唯一实测版本是 **关系增长飞轮：微信实战版**，支持 Windows 10/11 x64。
+**关系增长飞轮：微信实战版**现使用 WeFlow，教程面向 Windows 10/11 x64；WeFlow 接入尚待真实环境验收。
 
-| 组件 | 实测版本或要求 |
+| 组件 | 参考版本或要求 |
 | --- | --- |
 | Windows | Windows 10/11 x64 |
 | 微信 | Weixin 4.1.11.54 |
-| CipherTalk | v2026.7.16 |
+| WeFlow | Fork 源码 5.0.0（尚未端到端实测） |
 | Obsidian | 1.12.7 |
 | Codex Desktop | 26.707.9981.0 |
 
-完整基线见 [`tested-environment.json`](wechat-growth-flywheel-tutorial/tested-environment.json)。macOS、Linux、Windows ARM 与其他微信版本目前未完成实测。
+参考环境与迁移状态见 [`tested-environment.json`](wechat-growth-flywheel-tutorial/tested-environment.json)。macOS、Linux、Windows ARM 与其他微信版本目前未完成实测。
 
 ### 2. 先看虚构示例
 
@@ -110,8 +110,8 @@ flowchart LR
 
 严格按照[安装与验收清单](wechat-growth-flywheel-tutorial/安装与验收清单.md)完成以下检查：
 
-- 从 CipherTalk 规范仓库安装固定版本；
-- 验证 MCP health、status 与最小真实只读结果；
+- 从你的 WeFlow Fork 构建固定 commit，或记录所选上游安装包的实际版本；
+- 验证 HTTP API health、非空会话与最小可见动态读取；
 - 验证 Obsidian CLI 指向正确 Vault；
 - 运行 starter Vault 隐私扫描；
 - 明确数据授权范围和人工停止门。
@@ -146,7 +146,7 @@ powershell -ExecutionPolicy Bypass -File wechat-growth-flywheel-tutorial/scripts
 ## 安全边界
 
 - 只处理本人有权使用的数据，不读取他人账号或未经授权的会话；
-- CipherTalk 与微信侧保持本地只读，只向本人确认的 Vault 写入最小化 Markdown 产物；
+- WeFlow 与微信侧保持本地只读，只向本人确认的 Vault 写入最小化 Markdown 产物；
 - 不公开真实联系人、群名、微信 ID、聊天原句、原始数据库、密钥或本地绝对路径；
 - 不自动外联、发布、投放、转发、拉群、介绍、报价、承诺、撮合或花费预算；
 - 所有外部动作都需要针对该动作的明确人工批准，沉默不等于批准；
@@ -206,7 +206,7 @@ powershell -ExecutionPolicy Bypass -File wechat-growth-flywheel-tutorial/scripts
 
 ## 第三方、许可与贡献
 
-本项目自身采用 [MIT License](LICENSE)。CipherTalk、Marketing Skills、Agent Skills CLI、Obsidian、Codex、Windows 和微信继续适用各自许可与条款。固定版本、上游 commit 与分发边界见[来源与实测版本](wechat-growth-flywheel-tutorial/source-provenance.md)和[第三方说明](wechat-growth-flywheel-tutorial/NOTICE.md)。本项目与微信、腾讯及其他第三方产品不存在官方隶属或背书关系。
+本项目自身采用 [MIT License](LICENSE)。WeFlow、Marketing Skills、Agent Skills CLI、Obsidian、Codex、Windows 和微信继续适用各自许可与条款。固定版本、上游 commit 与分发边界见[来源与实测版本](wechat-growth-flywheel-tutorial/source-provenance.md)和[第三方说明](wechat-growth-flywheel-tutorial/NOTICE.md)。本项目与微信、腾讯及其他第三方产品不存在官方隶属或背书关系。
 
 发现教程错误、安全边界缺口或版本兼容问题时，请提交 Issue，并附上脱敏后的环境、步骤和错误现象，不要上传真实联系人、聊天原文、账号信息、密钥或本地路径。
 

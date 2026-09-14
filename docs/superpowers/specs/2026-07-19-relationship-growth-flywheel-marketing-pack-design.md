@@ -1,3 +1,5 @@
+> 历史设计记录：名称与来源已于 2026-09-14 迁移到 WeFlow。下文旧接入草案不作为当前安装或实测依据；当前流程、HTTP API 和验证状态以 `wechat-growth-flywheel-tutorial/安装与验收清单.md`、`source-provenance.md`、`tested-environment.json` 为准。WeFlow 5.0.0 是源码版本，不是已核实的 release tag。
+
 # 关系增长飞轮与 Marketing Skills 增强包设计
 
 **日期：** 2026-07-19
@@ -31,7 +33,7 @@
 
 建议副标题：
 
-> 用 Codex、CipherTalk 和 Obsidian，把聊天记录变成可验证、可行动、可复盘的私人关系资产库。
+> 用 Codex、WeFlow 和 Obsidian，把聊天记录变成可验证、可行动、可复盘的私人关系资产库。
 
 项目可以在以后接入邮件、会议纪要、CRM 或其他本人有权处理的数据源，但本次实现和测试仍只覆盖 Windows 10/11 x64 与微信数据链路。
 

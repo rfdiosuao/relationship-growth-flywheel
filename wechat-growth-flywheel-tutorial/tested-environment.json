@@ -1,5 +1,5 @@
 {
-  "tested_at": "2026-07-18",
+  "tested_at": null,
   "platform": {
     "name": "Microsoft Windows 11 专业版",
     "version": "10.0.26200",
@@ -8,11 +8,19 @@
   },
   "codex_desktop": "26.707.9981.0",
   "weixin": "4.1.11.54",
-  "ciphertalk": {
-    "repository": "https://github.com/ILoveBingLu/CipherTalk",
-    "release": "v2026.7.16",
-    "tag_commit": "c68ebc5d79568308aa7caea0fe1c4847b509e7ab",
-    "license": "CC BY-NC-SA 4.0"
+  "weflow": {
+    "repository": "https://github.com/rfdiosuao/WeFlow",
+    "upstream_repository": "https://github.com/hicccc77/WeFlow",
+    "source_version": "5.0.0",
+    "commit": "692fbe817e8604d07c103bea3fa21dd77ba97eee",
+    "release": null,
+    "license": "CC BY-NC-SA 4.0",
+    "transport": "http",
+    "base_url": "http://127.0.0.1:5031",
+    "end_to_end_tested": false
   },
-  "obsidian": "1.12.7"
+  "obsidian": "1.12.7",
+  "reference_environment_recorded_at": "2026-07-18",
+  "migration_reviewed_at": "2026-09-14",
+  "validation_status": "pending_weflow_end_to_end"
 }

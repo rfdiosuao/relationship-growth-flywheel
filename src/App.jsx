@@ -417,7 +417,7 @@ function RepositoryCTA() {
             <strong>rfdiosuao / relationship-growth-flywheel</strong>
           </div>
         </div>
-        <p>基于 Codex、CipherTalk 与 Obsidian 的本地关系知识库工作流。</p>
+        <p>基于 Codex、WeFlow 与 Obsidian 的本地关系知识库工作流。</p>
         <div className="repo-panel__meta" aria-label="仓库信息">
           <span>MIT License</span>
           <span>Windows 10/11</span>
