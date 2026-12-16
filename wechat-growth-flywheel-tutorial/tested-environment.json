@@ -8,19 +8,18 @@
   },
   "codex_desktop": "26.707.9981.0",
   "weixin": "4.1.11.54",
-  "weflow": {
-    "repository": "https://github.com/rfdiosuao/WeFlow",
-    "upstream_repository": "https://github.com/hicccc77/WeFlow",
-    "source_version": "5.0.0",
-    "commit": "692fbe817e8604d07c103bea3fa21dd77ba97eee",
-    "release": null,
-    "license": "CC BY-NC-SA 4.0",
-    "transport": "http",
-    "base_url": "http://127.0.0.1:5031",
-    "end_to_end_tested": false
-  },
   "obsidian": "1.12.7",
   "reference_environment_recorded_at": "2026-07-18",
-  "migration_reviewed_at": "2026-09-14",
-  "validation_status": "pending_weflow_end_to_end"
+  "migration_reviewed_at": "2026-12-16",
+  "validation_status": "moect_preview_and_offline_import_verified",
+  "moect": {
+    "repository": "https://github.com/mofan6/Moect",
+    "transport": "stdio",
+    "tools": [
+      "list_conversations",
+      "read_messages"
+    ],
+    "verified_at": "2026-12-16",
+    "python": "3.8"
+  }
 }

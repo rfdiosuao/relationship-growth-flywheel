@@ -8,15 +8,15 @@
 
 ### Relationship Growth Flywheel
 
-**把群聊、可见朋友圈和聊天记录里有价值的人与项目，一键整理成本地、可验证的关系知识库。**
+**把好友会话里有价值的人与项目，一键整理成本地、可验证的关系知识库。**
 
-基于 Codex、WeFlow 与 Obsidian 的本地关系知识库工作流。
+基于 Codex、Moect 与 Obsidian 的本地关系知识库工作流。
 
 [![GitHub Stars](https://img.shields.io/github/stars/rfdiosuao/relationship-growth-flywheel?style=flat&logo=github&label=Stars)](https://github.com/rfdiosuao/relationship-growth-flywheel/stargazers)
 [![Last Commit](https://img.shields.io/github/last-commit/rfdiosuao/relationship-growth-flywheel?label=Last%20commit)](https://github.com/rfdiosuao/relationship-growth-flywheel/commits/main)
 [![Windows](https://img.shields.io/badge/Windows_10%2F11-x64-0078D4?logo=windows11&logoColor=white)](wechat-growth-flywheel-tutorial/tested-environment.json)
 [![Obsidian](https://img.shields.io/badge/Obsidian-1.12.7-7C3AED?logo=obsidian&logoColor=white)](https://obsidian.md/)
-[![WeFlow](https://img.shields.io/badge/WeFlow-HTTP_API-2F81F7)](https://github.com/rfdiosuao/WeFlow/tree/692fbe817e8604d07c103bea3fa21dd77ba97eee)
+[![Moect](https://img.shields.io/badge/Moect-MCP-2F81F7)](wechat-growth-flywheel-tutorial/Moect.md)
 [![Local First](https://img.shields.io/badge/data-local--first-198754)](#安全边界)
 [![Human Approval](https://img.shields.io/badge/external_actions-human_approval-F59E0B)](#安全边界)
 [![License](https://img.shields.io/badge/license-MIT-24292F)](LICENSE)
@@ -38,7 +38,7 @@
 
 | 环节 | 做什么 |
 | --- | --- |
-| 输入 | 通过 WeFlow 本地只读桥，读取本人有权处理的微信关系信号 |
+| 输入 | 通过 Moect MCP 或本地 JSON 读取好友会话 |
 | 校准 | 区分事实、转发、推测、身份歧义与未知项，保留证据范围和置信度 |
 | 结构化 | 在 Obsidian 中形成人物、需求、供给、机会和跟进记录 |
 | 行动 | 只生成待确认的下一步，不自动联系、介绍、报价或撮合 |
@@ -88,17 +88,17 @@ flowchart LR
 
 ## 快速开始
 
-**已经在用 Moect？** [直接同步好友信号到 Obsidian](wechat-growth-flywheel-tutorial/Moect.md)。支持本地 MCP 和离线 JSON，先预览再写入，无需安装 WeFlow。以下步骤适用于 WeFlow。
+[Moect 同步指南](wechat-growth-flywheel-tutorial/Moect.md)提供两种入口，直连本地 MCP 或读取已导出的 JSON。先预览统计，再写入 Obsidian。
 
 ### 1. 确认环境
 
-**关系增长飞轮：微信实战版**现使用 WeFlow，教程面向 Windows 10/11 x64；WeFlow 接入尚待真实环境验收。
+**关系增长飞轮：微信实战版**面向 Windows 10/11 x64。同步脚本仅处理好友会话，群聊和朋友圈不在自动采集范围内。
 
 | 组件 | 参考版本或要求 |
 | --- | --- |
 | Windows | Windows 10/11 x64 |
 | 微信 | Weixin 4.1.11.54 |
-| WeFlow | Fork 源码 5.0.0（尚未端到端实测） |
+| Moect | 支持 MoectMCP.exe 的版本，脚本需 Python 3.8+ |
 | Obsidian | 1.12.7 |
 | Codex Desktop | 26.707.9981.0 |
 
@@ -112,8 +112,8 @@ flowchart LR
 
 严格按照[安装与验收清单](wechat-growth-flywheel-tutorial/安装与验收清单.md)完成以下检查：
 
-- 从你的 WeFlow Fork 构建固定 commit，或记录所选上游安装包的实际版本；
-- 验证 HTTP API health、非空会话与最小可见动态读取；
+- 从[Moect 发布页](https://github.com/mofan6/Moect/releases/latest)安装桌面版，确认能查看目标好友会话；
+- 预览会话和消息数量，再通过 Codex 复核必要片段；
 - 验证 Obsidian CLI 指向正确 Vault；
 - 运行 starter Vault 隐私扫描；
 - 明确数据授权范围和人工停止门。
@@ -148,7 +148,7 @@ powershell -ExecutionPolicy Bypass -File wechat-growth-flywheel-tutorial/scripts
 ## 安全边界
 
 - 只处理本人有权使用的数据，不读取他人账号或未经授权的会话；
-- WeFlow 与微信侧保持本地只读，只向本人确认的 Vault 写入最小化 Markdown 产物；
+- Moect 与微信侧保持本地只读，只向本人确认的 Vault 写入最小化 Markdown 产物；
 - 不公开真实联系人、群名、微信 ID、聊天原句、原始数据库、密钥或本地绝对路径；
 - 不自动外联、发布、投放、转发、拉群、介绍、报价、承诺、撮合或花费预算；
 - 所有外部动作都需要针对该动作的明确人工批准，沉默不等于批准；
@@ -208,7 +208,7 @@ powershell -ExecutionPolicy Bypass -File wechat-growth-flywheel-tutorial/scripts
 
 ## 第三方、许可与贡献
 
-本项目自身采用 [MIT License](LICENSE)。WeFlow、Marketing Skills、Agent Skills CLI、Obsidian、Codex、Windows 和微信继续适用各自许可与条款。固定版本、上游 commit 与分发边界见[来源与实测版本](wechat-growth-flywheel-tutorial/source-provenance.md)和[第三方说明](wechat-growth-flywheel-tutorial/NOTICE.md)。本项目与微信、腾讯及其他第三方产品不存在官方隶属或背书关系。
+本项目自身采用 [MIT License](LICENSE)。Moect、Marketing Skills、Agent Skills CLI、Obsidian、Codex、Windows 和微信继续适用各自许可与条款。固定版本、上游 commit 与分发边界见[来源与实测版本](wechat-growth-flywheel-tutorial/source-provenance.md)和[第三方说明](wechat-growth-flywheel-tutorial/NOTICE.md)。本项目与微信、腾讯及其他第三方产品不存在官方隶属或背书关系。
 
 发现教程错误、安全边界缺口或版本兼容问题时，请提交 Issue，并附上脱敏后的环境、步骤和错误现象，不要上传真实联系人、聊天原文、账号信息、密钥或本地路径。
 

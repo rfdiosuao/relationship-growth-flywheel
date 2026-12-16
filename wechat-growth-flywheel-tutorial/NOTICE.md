@@ -1,6 +1,6 @@
 # 第三方项目说明
 
-本教程使用 WeFlow 作为本地微信数据桥。本教程使用 rfdiosuao/WeFlow Fork，上游为 hicccc77/WeFlow，采用 CC BY-NC-SA 4.0 许可。本教程只提供安装链接、配置说明和使用方法，不包含或再分发 WeFlow 源码与二进制。
+本教程通过本机安装的 [Moect](https://github.com/mofan6/Moect) 读取好友会话。Moect 采用 GPL-3.0 许可，本项目不包含其源码或二进制。
 
 Obsidian、Codex、Windows 和微信分别受其各自许可、服务条款和隐私政策约束。读者应只处理本人有权使用的数据，并自行确认当地法律和平台条款要求。
 

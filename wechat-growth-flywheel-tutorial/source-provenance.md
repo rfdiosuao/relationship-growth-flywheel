@@ -1,18 +1,11 @@
 # 来源与实测版本
 
-## WeFlow
+## Moect
 
-- Fork 仓库：https://github.com/rfdiosuao/WeFlow
-- 上游仓库：https://github.com/hicccc77/WeFlow
-- 核对源码：https://github.com/rfdiosuao/WeFlow/tree/692fbe817e8604d07c103bea3fa21dd77ba97eee
-- commit：`692fbe817e8604d07c103bea3fa21dd77ba97eee`
-- `package.json` 版本：`5.0.0`（源码版本，不是已核实的 release tag）
-- API 文档：[HTTP-API.md](https://github.com/rfdiosuao/WeFlow/blob/692fbe817e8604d07c103bea3fa21dd77ba97eee/docs/HTTP-API.md)
-- 许可：[CC BY-NC-SA 4.0](https://github.com/rfdiosuao/WeFlow/blob/692fbe817e8604d07c103bea3fa21dd77ba97eee/LICENSE)
-- 2026-09-14 已核对源码、接口和许可文件；尚未完成真实微信数据的端到端实测。
-- Fork 尚无已核实的发行安装包；按 README 构建固定 commit，或选用上游发行包并另记实际来源与版本。本教程不再分发 WeFlow 源码或二进制。
-
-下列软件版本是既有环境参考，不代表与 WeFlow 已完成联合实测。
+- 下载：[Moect 发布页](https://github.com/mofan6/Moect/releases/latest)。选择附带 MoectMCP.exe 的 Windows 版本，记录实际版本。
+- [接入文档](https://github.com/mofan6/Moect/blob/main/docs/mcp.md) · [许可](https://github.com/mofan6/Moect/blob/main/LICENSE)
+- 使用本地 stdio 和两个只读工具 list_conversations、read_messages。仓库仅提供独立客户端，不分发 Moect。
+- [验证记录](dry-run-log.md)只覆盖同步脚本，以下版本为既有环境参考。
 
 ## Obsidian
 
@@ -27,7 +20,7 @@
 ## 微信
 
 - 参考 Windows 客户端：Weixin 4.1.11.54
-- 本教程不保证其他客户端版本与 WeFlow 5.0.0 完全兼容。
+- 微信客户端兼容性需在本机确认。
 
 ## Marketing Skills
 

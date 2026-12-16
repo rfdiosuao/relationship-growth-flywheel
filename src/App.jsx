@@ -39,8 +39,8 @@ const stages = [
     id: "01",
     name: "输入",
     kicker: "只读取本人有权处理的关系信号",
-    copy: "通过本地只读桥接，在本人有权处理的范围内读取群聊、可见朋友圈和聊天记录，不公开原始内容，也不把数据带出本机。",
-    points: ["群聊与聊天记录", "可见朋友圈信号", "本地只读处理"],
+    copy: "通过 Moect MCP 或离线 JSON，在本人有权处理的范围内读取好友会话，不公开原始内容，也不把数据带出本机。",
+    points: ["好友会话", "话题与日期", "本地只读处理"],
     icon: ChatCircleDots,
   },
   {
@@ -101,7 +101,7 @@ const outputs = [
 const faqs = [
   {
     q: "关系增长飞轮是什么？",
-    a: "它是一套开源、本地优先的微信关系知识库工作流。你可以用一份总提示词，把本人有权处理的群聊、可见朋友圈和聊天记录中的人物、项目、需求、供给与机会整理进 Obsidian。",
+    a: "它是一套开源、本地优先的微信关系知识库工作流。你可以用一份总提示词，把本人有权处理的好友会话中的人物、项目、需求、供给与机会整理进 Obsidian。",
   },
   {
     q: "它会自动联系、群发或撮合吗？",
@@ -201,7 +201,7 @@ function Hero() {
       <div className="hero__content">
         <p className="eyebrow"><span /> OPEN SOURCE · LOCAL FIRST · HUMAN APPROVAL</p>
         <h1>微信里刚加了很多人？<br />一键整理有价值的人与项目。</h1>
-        <p className="hero__summary">从群聊、可见朋友圈和聊天记录中梳理关系信号，整理成人物、项目、需求与机会。<br className="desktop-break" />全程只在本地运行，原始聊天不上传，所有外部动作仍由你批准。</p>
+        <p className="hero__summary">从好友会话中梳理关系信号，整理成人物、项目、需求与机会。<br className="desktop-break" />同步脚本在本地提取话题和日期，所有外部动作仍由你批准。</p>
         <div className="hero__actions">
           <a className="button button--primary" href={REPO_URL} target="_blank" rel="noreferrer">
             <GithubLogo weight="fill" /> 在 GitHub 查看项目 <ArrowUpRight weight="bold" />
@@ -235,7 +235,7 @@ function Method() {
         <h2>不是自动销售工具，<br />而是一套关系证据工作流。</h2>
       </div>
       <div className="method-copy">
-        <p>关系增长飞轮解决的是“短时间加了很多微信朋友，但有价值的人和项目散落在群聊、朋友圈与聊天记录里”的问题。它先校准事实与身份，再把人物、项目、需求、供给、机会和行动整理成可链接的本地知识库。</p>
+        <p>关系增长飞轮解决的是“短时间加了很多微信朋友，但有价值的人和项目散落在好友会话里”的问题。它先校准事实与身份，再把人物、项目、需求、供给、机会和行动整理成可链接的本地知识库。</p>
         <p>系统不承诺收入，也不会自动群发、联系或撮合。它的价值是让每一个判断回到证据，让每一个外部动作都经过本人批准。</p>
       </div>
       <div className="method-metrics">
@@ -417,7 +417,7 @@ function RepositoryCTA() {
             <strong>rfdiosuao / relationship-growth-flywheel</strong>
           </div>
         </div>
-        <p>基于 Codex、WeFlow 与 Obsidian 的本地关系知识库工作流。</p>
+        <p>基于 Codex、Moect 与 Obsidian 的本地关系知识库工作流。</p>
         <div className="repo-panel__meta" aria-label="仓库信息">
           <span>MIT License</span>
           <span>Windows 10/11</span>

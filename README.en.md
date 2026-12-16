@@ -6,9 +6,9 @@
 
 # Relationship Growth Flywheel
 
-**Turn valuable people and projects found across authorized group chats, visible social updates, and conversations into a local, verifiable relationship knowledge base.**
+**Turn valuable people and projects found across authorized friend conversations into a local, verifiable relationship knowledge base.**
 
-A local-first relationship knowledge workflow built with Codex, WeFlow, and Obsidian.
+A local-first relationship knowledge workflow built with Codex, Moect, and Obsidian.
 
 [Moect integration](wechat-growth-flywheel-tutorial/Moect.md) imports friend conversation signals from local MCP or offline JSON into an Obsidian review queue. Preview counts before writing.
 
@@ -25,7 +25,7 @@ A local-first relationship knowledge workflow built with Codex, WeFlow, and Obsi
 
 Conversations often contain four overlapping signals: what a person can offer, what they need, who may complement whom, and what should be verified next. This project turns those signals into a local, reviewable workflow:
 
-1. Read only relationship data the user is authorized to process through WeFlow's local bridge.
+1. Read only relationship data the user is authorized to process through Moect's local bridge.
 2. Separate facts, forwarded claims, assumptions, identity ambiguity, and unknowns.
 3. Build linked Obsidian records for people, needs, offers, opportunities, and follow-ups.
 4. Produce a small set of proposed actions that still require human approval.
@@ -44,7 +44,7 @@ It is not a bulk-messaging, contact-scraping, or autonomous sales tool. It does 
 
 ## Quick Start
 
-The tutorial targets Windows 10/11 x64 and now uses the [WeFlow fork](https://github.com/rfdiosuao/WeFlow) (source version 5.0.0). The HTTP API integration has not yet been tested end to end with real Weixin data. Record actual versions and complete the acceptance checklist; earlier environment results do not validate this migration.
+Use the [Moect release](https://github.com/mofan6/Moect/releases/latest) with MoectMCP.exe and Python 3.8+ on Windows x64. The sync script reads friend conversations only. Check local counts before writing to your vault.
 
 1. Review the fully synthetic [example vault](wechat-growth-flywheel-tutorial/example-vault/微信增长飞轮示例/README.md).
 2. Follow the [installation and acceptance checklist](wechat-growth-flywheel-tutorial/安装与验收清单.md).
@@ -60,7 +60,7 @@ powershell -ExecutionPolicy Bypass -File wechat-growth-flywheel-tutorial/scripts
 ## Safety Boundary
 
 - Process only data you are authorized to use.
-- Keep Weixin and WeFlow access local and read-only.
+- Keep Weixin and Moect access local and read-only.
 - Never publish contact names, IDs, chat quotations, databases, secrets, or local paths.
 - Never contact, introduce, quote, match, publish, or spend on behalf of the user without explicit approval for that action.
 - Preserve unknown, ambiguous, and `identity_pending` states instead of inventing certainty.

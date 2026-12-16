@@ -1,6 +1,6 @@
 # Moect 好友会话同步
 
-已有 Moect 的用户可以单独使用这条路径。它只调用本地 MCP 的 list_conversations 和 read_messages，不需要 WeFlow 或额外 Python 包。群聊、朋友圈和 Bonjour 继续按各自教程处理。
+自动同步只读取好友会话。可通过本地 Moect MCP 调用 list_conversations 和 read_messages，也可读取兼容的本地 JSON。无需安装第三方 Python 包。群聊和朋友圈不在本次同步范围。
 
 ## 直接读取
 

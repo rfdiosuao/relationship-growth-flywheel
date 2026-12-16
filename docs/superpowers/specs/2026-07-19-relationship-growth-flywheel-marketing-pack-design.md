@@ -1,4 +1,4 @@
-> 历史设计记录：名称与来源已于 2026-09-14 迁移到 WeFlow。下文旧接入草案不作为当前安装或实测依据；当前流程、HTTP API 和验证状态以 `wechat-growth-flywheel-tutorial/安装与验收清单.md`、`source-provenance.md`、`tested-environment.json` 为准。WeFlow 5.0.0 是源码版本，不是已核实的 release tag。
+> 历史草案，已停止使用。文中的旧接口、安装命令与验收条件不再适用。请使用 [Moect 接入指南](../../../wechat-growth-flywheel-tutorial/Moect.md)。
 
 # 关系增长飞轮与 Marketing Skills 增强包设计
 
