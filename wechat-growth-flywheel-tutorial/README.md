@@ -6,6 +6,8 @@
 
 ## 从这里开始
 
+使用 Moect 时，可直接按 [Moect 好友会话同步](Moect.md) 生成本地候选清单。下方为 WeFlow 主流程。
+
 1. 阅读[微信增长飞轮保姆级教程](微信增长飞轮保姆级教程.md)，先确认适用平台、权限、隐私和停止门；
 2. 按[安装与验收清单](安装与验收清单.md)完成固定版本、真实最小读取和 Obsidian CLI 检查；
 3. 复制 [starter-vault 空白库](starter-vault/微信增长飞轮/README.md)，用 Obsidian 打开复制后的文件夹；

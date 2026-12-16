@@ -88,6 +88,8 @@ flowchart LR
 
 ## 快速开始
 
+**已经在用 Moect？** [直接同步好友信号到 Obsidian](wechat-growth-flywheel-tutorial/Moect.md)。支持本地 MCP 和离线 JSON，先预览再写入，无需安装 WeFlow。以下步骤适用于 WeFlow。
+
 ### 1. 确认环境
 
 **关系增长飞轮：微信实战版**现使用 WeFlow，教程面向 Windows 10/11 x64；WeFlow 接入尚待真实环境验收。

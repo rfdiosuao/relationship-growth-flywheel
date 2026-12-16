@@ -37,6 +37,8 @@
     "scripts/Test-MarketingPack.ps1"
   ],
   "final": [
+    "Moect.md",
+    "scripts/moect_sync.py",
     "README.md",
     "LICENSE",
     "NOTICE.md",

@@ -10,6 +10,8 @@
 
 A local-first relationship knowledge workflow built with Codex, WeFlow, and Obsidian.
 
+[Moect integration](wechat-growth-flywheel-tutorial/Moect.md) imports friend conversation signals from local MCP or offline JSON into an Obsidian review queue. Preview counts before writing.
+
 [Official website](https://rfdiosuao.github.io/relationship-growth-flywheel/) · [Chinese tutorial](wechat-growth-flywheel-tutorial/微信增长飞轮保姆级教程.md) · [Example vault](wechat-growth-flywheel-tutorial/example-vault/微信增长飞轮示例/README.md)
 
 </div>
