@@ -43,6 +43,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Test Moect import and follow-up approval
+        run: python -B -X utf8 -m unittest discover -s tests -p "test_*.py"
+
       - name: Validate repository and public package
         shell: powershell
         run: |

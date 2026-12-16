@@ -44,6 +44,8 @@ It is not a bulk-messaging, contact-scraping, or autonomous sales tool. It does 
 
 ## Quick Start
 
+[Customer follow-up](followup/README.md) lets you review personalized drafts in Codex. Sending requires explicit per-message confirmation.
+
 Use the [Moect release](https://github.com/mofan6/Moect/releases/latest) with MoectMCP.exe and Python 3.8+ on Windows x64. The sync script reads friend conversations only. Check local counts before writing to your vault.
 
 1. Review the fully synthetic [example vault](wechat-growth-flywheel-tutorial/example-vault/微信增长飞轮示例/README.md).

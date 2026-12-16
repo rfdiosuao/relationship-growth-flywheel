@@ -88,6 +88,8 @@ flowchart LR
 
 ## 快速开始
 
+[对话式客户跟进](followup/README.md) · 让 Codex 定时检查未答问题、生成个性化草稿。逐条确认后才可发送。
+
 [Moect 同步指南](wechat-growth-flywheel-tutorial/Moect.md)提供两种入口，直连本地 MCP 或读取已导出的 JSON。先预览统计，再写入 Obsidian。
 
 ### 1. 确认环境
