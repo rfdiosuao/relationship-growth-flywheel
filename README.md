@@ -23,6 +23,8 @@
 
 [官方网站](https://rfdiosuao.github.io/relationship-growth-flywheel/) · [完整教程](wechat-growth-flywheel-tutorial/微信增长飞轮保姆级教程.md) · [安装验收](wechat-growth-flywheel-tutorial/安装与验收清单.md) · [空白模板库](wechat-growth-flywheel-tutorial/starter-vault/微信增长飞轮/README.md) · [虚构示例库](wechat-growth-flywheel-tutorial/example-vault/微信增长飞轮示例/README.md) · [加入交流群](#加入交流群) · [飞书阅读版](https://my.feishu.cn/wiki/EiOZwHuIziQjsVkf17pc6a9TnGg)
 
+[屿 Isle · 关系量化与决策辅助设计稿](design/isle/README.md)
+
 </div>
 
 ![关系增长飞轮总控](wechat-growth-flywheel-tutorial/screenshots/00-最终总控.png)
